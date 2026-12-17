@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { Bell, MessageSquareText, Sparkles, Wallet } from "lucide-react";
+import { Bell, CircleAlert, CircleCheck, MessageSquareText, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { API_BASE, api, ApiError } from "@/lib/api";
 import { useConfig } from "@/hooks/useField";
 import { pushOn, turnOnPush } from "@/lib/push";
 import { useL } from "@/lib/l";
+import { cn } from "@/lib/utils";
 import { Badge, Button, Card, Field, Hint, Load, Round, Title, fieldClass } from "@/app/kit";
 import { adminApi, useAdminMutation, useAdminQuery } from "../lib";
 
 type Kind = "payment" | "sms" | "push" | "ai";
+type Check = { ok: boolean; detail: string; detailEn?: string };
 type Integration = {
+  check?: Check | null;
   kind: Kind; enabled: boolean; configured: boolean; ready: boolean; publicFields: string[]; secretFields: string[]; requiredFields: string[];
   config: Record<string, string>; secrets: Record<string, { set: boolean; masked: string }>; updatedAt: string;
 };
@@ -34,26 +37,36 @@ const MODELS: [string, string, string][] = [["claude-sonnet-5-5", "Sonnet 5.5, i
 
 const webhook = () => new URL(`${API_BASE}/payments/webhook/`, location.origin).href;
 
-const One = ({ item }: { item: Integration }) => {
+/** What the provider said about the saved keys, in plain words. */
+const Result = ({ check }: { check: Check }) => {
+  const { L } = useL();
+  return (
+    <p role="status" className={cn("flex items-start gap-2.5 rounded-2xl p-4 text-[14px] font-medium leading-snug", check.ok ? "bg-brand-tint text-brand-deep" : "bg-alert/10 text-alert")}>
+      {check.ok ? <CircleCheck className="h-5 w-5 shrink-0" /> : <CircleAlert className="h-5 w-5 shrink-0" />}
+      <span className="min-w-0 break-words">{L(check.detail, check.detailEn || check.detail)}</span>
+    </p>
+  );
+};
+
+/** `check` and `open` live in the page, because the card is drawn again after each save. */
+const One = ({ item, check, onCheck, open, setOpen }: { item: Integration; check?: Check | null; onCheck: (c: Check | null) => void; open: boolean; setOpen: (v: boolean) => void }) => {
   const { L } = useL();
   const info = INFO[item.kind];
   const { data: config } = useConfig();
-  const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>(() => ({ ...item.config, ...(item.kind === "payment" && !item.config.callback_url ? { callback_url: webhook() } : {}) }));
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   const [phone, setPhone] = useState("");
   const [testing, setTesting] = useState(false);
   const path = `/admin/integrations/${item.kind}/`;
-  const save = useAdminMutation((b: Record<string, unknown>) => adminApi.put(path, b), L("Imehifadhiwa", "Saved"));
-  const toggle = useAdminMutation((enabled: boolean) => adminApi.put(path, { enabled }));
+  const save = useAdminMutation((b: Record<string, unknown>) => adminApi.put<Integration>(path, b), L("Imehifadhiwa", "Saved"));
+  const toggle = useAdminMutation((enabled: boolean) => adminApi.put<Integration>(path, { enabled }));
 
   const test = async () => {
     setTesting(true);
     try {
       if (item.kind === "push" && config?.pushKey && !(await pushOn())) await turnOnPush(config.pushKey);
-      const r = await api.post<{ ok: boolean; detail: string }>(path, { phone });
-      if (r.ok) toast.success(r.detail || L("Inafanya kazi.", "It works."));
-      else toast.error(r.detail);
+      const r = await api.post<Check>(path, { phone });
+      onCheck({ ...r, detail: r.detail || L("Inafanya kazi.", "It works.") });
     } catch (e) { toast.error(e instanceof ApiError ? e.message : L("Imeshindikana", "It failed")); }
     setTesting(false);
   };
@@ -66,10 +79,11 @@ const One = ({ item }: { item: Integration }) => {
           <span className="text-base font-semibold">{L(...info.name)}</span>
           <span className="text-[12.5px] text-muted-foreground">{item.ready ? L(...info.does) : item.configured ? L("Imejazwa, imezimwa", "Filled in, switched off") : L("Bonyeza kuweka funguo", "Tap to add the keys")}</span>
         </button>
-        {item.configured ? <Switch checked={item.enabled} disabled={toggle.isPending} onCheckedChange={(v) => toggle.mutate(v)} aria-label={L(...info.name)} /> : <Badge>{L("Bado", "Not set")}</Badge>}
+        {item.configured ? <Switch checked={item.enabled} disabled={toggle.isPending} onCheckedChange={(v) => toggle.mutate(v, { onSuccess: (r) => onCheck(r.check ?? null), onError: (e) => { if (e instanceof ApiError && e.data?.check) { onCheck(e.data.check as Check); setOpen(true); } } })} aria-label={L(...info.name)} /> : <Badge>{L("Bado", "Not set")}</Badge>}
       </div>
+      {check && <Result check={check} />}
       {open && (
-        <form className="flex flex-col gap-3 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ config: values, secrets }, { onSuccess: () => setSecrets({}) }); }}>
+        <form className="flex flex-col gap-3 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ config: values, secrets }, { onSuccess: (r) => { setSecrets({}); onCheck(r.check ?? null); } }); }}>
           {info.where && <Hint>{L("Funguo unazipata hapa:", "Get the keys here:")} <a className="font-semibold text-brand underline" href={info.where[0]} target="_blank" rel="noopener noreferrer">{info.where[1]}</a></Hint>}
           {item.publicFields.filter((f) => !HIDE.includes(f)).map((f) => (
             <Field key={f} label={L(...(LABEL[f] ?? [f, f]))}>
@@ -86,7 +100,7 @@ const One = ({ item }: { item: Integration }) => {
               <input type="password" autoComplete="new-password" className={fieldClass} placeholder={HOLDER[`${item.kind}.${f}`] ?? ""} value={secrets[f] ?? ""} onChange={(e) => setSecrets({ ...secrets, [f]: e.target.value.trim() })} />
             </Field>
           ))}
-          <Button type="submit" busy={save.isPending}>{L("Hifadhi", "Save")}</Button>
+          <Button type="submit" busy={save.isPending}>{item.kind === "push" ? L("Hifadhi", "Save") : L("Hifadhi na kagua", "Save and check")}</Button>
           {item.configured && (
             <div className="flex items-end gap-2">
               {item.kind === "sms" && <div className="min-w-0 flex-1"><Field label={L("Simu ya kujaribu", "Phone to test")}><input inputMode="tel" className={fieldClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07XX XXX XXX" /></Field></div>}
@@ -102,11 +116,13 @@ const One = ({ item }: { item: Integration }) => {
 const Integrations = () => {
   const { L } = useL();
   const q = useAdminQuery<Integration[]>("/admin/integrations/");
+  const [checks, setChecks] = useState<Partial<Record<Kind, Check | null>>>({});
+  const [opened, setOpened] = useState<Partial<Record<Kind, boolean>>>({});
   return (
     <div className="flex flex-col gap-3">
       <Title>{L("Funguo za huduma", "Service keys")}</Title>
       <Hint>{L("Funguo hufichwa kabla ya kuhifadhiwa na hazionyeshwi tena.", "Keys are encrypted and never shown again.")}</Hint>
-      <Load q={q}>{(list) => <div className="flex flex-col gap-3">{ORDER.map((k) => list.find((i) => i.kind === k)).filter((i): i is Integration => !!i).map((i) => <One key={`${i.kind}-${i.updatedAt}`} item={i} />)}</div>}</Load>
+      <Load q={q}>{(list) => <div className="flex flex-col gap-3">{ORDER.map((k) => list.find((i) => i.kind === k)).filter((i): i is Integration => !!i).map((i) => <One key={`${i.kind}-${i.updatedAt}`} item={i} check={checks[i.kind]} onCheck={(c) => setChecks((o) => ({ ...o, [i.kind]: c }))} open={!!opened[i.kind]} setOpen={(v) => setOpened((o) => ({ ...o, [i.kind]: v }))} />)}</div>}</Load>
     </div>
   );
 };

@@ -10,6 +10,7 @@ import { Face, Photo } from "@/app/kit";
 import { Countdown } from "@/app/campaigns";
 import { DroneIcon, ServiceIcon } from "@/app/icons";
 import Contact from "@/site/Contact";
+import { Zoom } from "@/site/Lightbox";
 import { Reveal, useReveal } from "@/site/Reveal";
 import { COMPANY, PARTNERS, TAGLINE, faq } from "@/site/company";
 import type { ServicePackage } from "@/types";
@@ -56,7 +57,7 @@ const ToTop = () => {
   const show = useScrolled(900);
   return (
     <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label={L("Rudi juu", "Back to top")} tabIndex={show ? 0 : -1} aria-hidden={!show}
-      className={cn("fixed right-4 z-30 grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-lg transition-all duration-200 bottom-[calc(88px+env(safe-area-inset-bottom))] hover:bg-brand lg:bottom-6 lg:right-6", show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0")}>
+      className={cn("fixed right-4 z-30 grid h-12 w-12 place-items-center rounded-full bg-ink text-white shadow-lg transition-all duration-200 bottom-[calc(16px+env(safe-area-inset-bottom))] hover:bg-brand lg:bottom-6 lg:right-6", show ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0")}>
       <ArrowUp className="h-5 w-5" />
     </button>
   );
@@ -74,13 +75,14 @@ const GALLERY: [string, string, string][] = [
 /** Shown while no campaign is planned: real photos of our work, in the same cards as the campaigns. */
 const Gallery = () => {
   const { L } = useL();
+  const shots = GALLERY.map(([file, sw, en]) => ({ src: `/photos/${file === "drone-800" ? "drone" : file}.webp`, caption: L(sw, en) }));
   return (
     <ul className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-3">
       {GALLERY.map(([file, sw, en], i) => (
         <li key={file}>
           <Reveal from={i % 2 ? "right" : "left"} delay={(i % 3) * 70} className="h-full">
             <figure className="flex h-full flex-col overflow-hidden rounded-[24px] bg-card">
-              <img loading="lazy" src={`/photos/${file}.webp`} alt="" className="h-40 w-full object-cover sm:h-56 lg:h-60" />
+              <Zoom shots={shots} start={i}><img loading="lazy" src={`/photos/${file}.webp`} alt="" className="h-40 w-full object-cover sm:h-56 lg:h-60" /></Zoom>
               <figcaption className="p-4 text-[15px] font-semibold leading-snug sm:p-5 sm:text-[17px]">{L(sw, en)}</figcaption>
             </figure>
           </Reveal>
@@ -125,18 +127,6 @@ const Header = ({ links }: { links: [string, string][] }) => {
   );
 };
 
-/** Always within reach on a phone, once the first screen has gone by. */
-const OrderBar = ({ wa }: { wa: string }) => {
-  const { L } = useL();
-  const show = useScrolled(560);
-  return (
-    <div className={cn("fixed inset-x-0 bottom-0 z-30 flex gap-2 bg-background/95 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-1px_0_hsl(var(--border))] backdrop-blur transition-transform duration-200 lg:hidden", show ? "translate-y-0" : "translate-y-full")} aria-hidden={!show}>
-      <Link to="/jisajili" tabIndex={show ? 0 : -1} className={cn(solid, "flex-1")}><DroneIcon /> {L("Agiza huduma", "Order a service")}</Link>
-      <a href={wa} tabIndex={show ? 0 : -1} target="_blank" rel="noreferrer" aria-label="WhatsApp" className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-card text-brand"><MessageCircle className="h-6 w-6" /></a>
-    </div>
-  );
-};
-
 const ServiceCard = ({ s, i }: { s: ServicePackage; i: number }) => {
   const { L } = useL();
   const unit = s.unit === "acre" ? L("kwa ekari", "per acre") : s.unit === "sample" ? L("kwa sampuli", "per sample") : "";
@@ -160,7 +150,7 @@ const ServiceCard = ({ s, i }: { s: ServicePackage; i: number }) => {
 };
 
 const Phone_ = ({ src, alt, className }: { src: string; alt: string; className?: string }) => (
-  <div className={cn("rounded-[38px] bg-ink p-2 shadow-2xl", className)}><img loading="lazy" src={src} alt={alt} width={375} height={760} className="h-auto w-full rounded-[31px]" /></div>
+  <div className={cn("rounded-[38px] bg-ink p-2 shadow-2xl", className)}><Zoom icon={false} shots={[{ src, caption: alt }]}><img loading="lazy" src={src} alt="" width={375} height={760} className="h-auto w-full rounded-[31px]" /></Zoom></div>
 );
 
 /** The partner logos move slowly from right to left, without end. Anyone who asked for less motion sees them in rows. */
@@ -288,7 +278,7 @@ const Landing = () => {
           <div className={cn(wrap, gap, "grid gap-x-[clamp(32px,6vw,96px)] gap-y-12 lg:grid-cols-[0.8fr_1.2fr]")}>
             <Reveal from="left" className="flex flex-col gap-8">
               <h2 className={cn(big, "max-w-[12ch]")}>{L("Kwa nini sisi?", "Why us?")}</h2>
-              <img loading="lazy" src="/photos/pilot.webp" alt={L("Rubani wa Agrimika akiwa na droni shambani", "An Agrimika pilot with a drone in the field")} className="h-[320px] w-full rounded-[28px] object-cover object-[50%_40%] lg:h-[480px]" />
+              <Zoom shots={[{ src: "/photos/pilot.webp", caption: L("Rubani wa Agrimika akiwa na droni shambani", "An Agrimika pilot with a drone in the field") }]}><img loading="lazy" src="/photos/pilot.webp" alt="" className="h-[320px] w-full rounded-[28px] object-cover object-[50%_40%] lg:h-[480px]" /></Zoom>
             </Reveal>
             <Reveal from="right" className="flex flex-col gap-12">
               <dl className="grid gap-x-10 gap-y-9 sm:grid-cols-2">
@@ -334,8 +324,8 @@ const Landing = () => {
               {honours.map(([Icon, year, title, line], i) => <Honour key={title} Icon={Icon} year={year} title={title} line={line} i={i} />)}
             </ul>
             <Reveal from="right" className="mt-4"><figure className="relative overflow-hidden rounded-[28px]">
-              <img loading="lazy" src="/photos/nanenane.webp" alt={L("Banda letu kwenye maonesho ya Nane Nane 2026, Rais Samia Suluhu Hassan akiwa amelitembelea", "Our stand at the Nane Nane 2026 show, visited by President Samia Suluhu Hassan")} className="h-[260px] w-full object-cover object-[50%_30%] sm:h-[380px] lg:h-[460px]" />
-              <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-6 pb-5 pt-16 text-[13px] leading-snug text-white/90">{L("Rais Samia Suluhu Hassan kwenye banda letu, Nane Nane 2026", "President Samia Suluhu Hassan at our stand, Nane Nane 2026")}</figcaption>
+              <Zoom icon="top" shots={[{ src: "/photos/nanenane.webp", caption: L("Banda letu kwenye maonesho ya Nane Nane 2026, Rais Samia Suluhu Hassan akiwa amelitembelea", "Our stand at the Nane Nane 2026 show, visited by President Samia Suluhu Hassan") }]}><img loading="lazy" src="/photos/nanenane.webp" alt="" className="h-[260px] w-full object-cover object-[50%_30%] sm:h-[380px] lg:h-[460px]" /></Zoom>
+              <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-6 pb-5 pt-16 text-[13px] leading-snug text-white/90">{L("Rais Samia Suluhu Hassan kwenye banda letu, Nane Nane 2026", "President Samia Suluhu Hassan at our stand, Nane Nane 2026")}</figcaption>
             </figure></Reveal>
             <Reveal from="left" className="mt-12 flex flex-wrap items-center justify-between gap-x-12 gap-y-8">
               {stats.length > 0 && (
@@ -404,7 +394,7 @@ const Landing = () => {
         </section>
       </main>
 
-      <footer className="border-t border-border bg-card pb-24 lg:pb-0">
+      <footer className="border-t border-border bg-card">
         <div className={cn(wrap, "pb-6 pt-14")}>
           <div className="grid grid-cols-2 gap-x-10 gap-y-10 lg:grid-cols-[1.7fr_1fr_1fr_1.3fr]">
             <div className="col-span-2 lg:col-span-1">
@@ -433,7 +423,6 @@ const Landing = () => {
           </div>
         </div>
       </footer>
-      <OrderBar wa={wa} />
       <ToTop />
     </div>
   );

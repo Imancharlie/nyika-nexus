@@ -1,5 +1,6 @@
 from unittest import mock
 
+import requests
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -91,6 +92,28 @@ class AuthFlowTests(TestCase):
         self.assertEqual(self.post("register", ticket=ticket, **DETAILS).status_code, 409)
         self.assertEqual(self.post("signup/request", phone=PHONE).data["code"], "has_account")
 
+    def test_login_with_a_name(self):
+        def person(n, first, last, password):
+            return User.objects.create_user(f"u{n}", phone=f"07120000{n:02d}", password=password,
+                                            first_name=first, last_name=last)
+
+        def login(name, password):
+            cache.clear()
+            return self.post("login", identifier=name, password=password)
+
+        one, two = person(1, "Juma", "Hassan", "Shamba#2026"), person(2, "Juma", "Ally", "Mahindi#2026")
+        self.assertEqual(login("juma  hassan ", "Shamba#2026").data["user"]["id"], one.pk)
+        self.assertEqual(login("Juma", "Mahindi#2026").data["user"]["id"], two.pk)
+        self.assertEqual(login("Juma Hassan", "Mahindi#2026").status_code, 400)
+        self.assertEqual(login("Hassan", "Shamba#2026").status_code, 400)
+        # Same name and same password: nobody is guessed.
+        person(3, "Juma", "Said", "Shamba#2026")
+        self.assertEqual(login("Juma", "Shamba#2026").data["code"], "use_phone")
+        self.assertEqual(login("0712000001", "Shamba#2026").data["user"]["id"], one.pk)
+        for n in range(4, 8):
+            person(n, "Juma", "", "Other#2026")
+        self.assertEqual(login("Juma", "Mahindi#2026").data["code"], "use_phone")
+
     def test_register_needs_a_real_ticket(self):
         for ticket in ["", "made-up", None]:
             r = self.post("register", ticket=ticket, phone=PHONE, **DETAILS)
@@ -162,7 +185,40 @@ class IntegrationAndAdminTests(TestCase):
         self.farmer = User.objects.create_user("farmer", phone="0700000010", password="Farm#2026")
         self.client = APIClient()
 
-    def test_secrets_are_encrypted_and_masked(self):
+    def sms(self, names, balance=73, code=200, **body):
+        """Save SMS settings while Beem answers with these sender names."""
+        answers = {"sender-names": (code, {"data": [{"senderid": n, "status": s} for n, s in names.items()]}),
+                   "vendors/balance": (200, {"data": {"credit_balance": balance}})}
+        self.client.force_authenticate(self.admin)
+        with mock.patch("integrations.sms._beem_info", side_effect=lambda s, path: answers[path]):
+            return self.client.put("/api/admin/integrations/sms/", body, format="json")
+
+    def test_sms_settings_are_checked_with_beem(self):
+        keys = {"secrets": {"api_key": "abcdef123456", "secret_key": "zzz999zzz"}}
+        names = {"Agrimika": "active", "Old": "rejected", "New": "pending"}
+        # Wrong capital letters are corrected.
+        r = self.sms(names, config={"sender_id": "agrimika"}, enabled=True, **keys)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.data["check"]["ok"])
+        self.assertIn("73", r.data["check"]["detail"])
+        self.assertEqual(IntegrationSetting.get("sms").value("sender_id"), "Agrimika")
+        # A name Beem does not know is explained, and SMS cannot be switched on with it.
+        r = self.sms(names, config={"sender_id": "SHAMBA"}, enabled=False)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Agrimika", r.data["check"]["detail"])
+        for sender in ["SHAMBA", "Old", "New"]:
+            r = self.sms(names, config={"sender_id": sender}, enabled=True)
+            self.assertEqual(r.status_code, 400)
+            self.assertFalse(r.data["check"]["ok"])
+            self.assertFalse(IntegrationSetting.get("sms").enabled)
+        r = self.sms({}, code=401, enabled=True)
+        self.assertIn("API key", r.data["check"]["detailEn"])
+        r = self.sms(names, balance=0, config={"sender_id": "Agrimika"}, enabled=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(r.data["check"]["ok"])
+
+    @mock.patch("integrations.sms._beem_info", side_effect=requests.ConnectionError)
+    def test_secrets_are_encrypted_and_masked(self, beem):
         self.client.force_authenticate(self.admin)
         r = self.client.put("/api/admin/integrations/sms/", {
             "config": {"sender_id": "AGRIMIKA"}, "secrets": {"api_key": "abcdef123456", "secret_key": "zzz999zzz"},

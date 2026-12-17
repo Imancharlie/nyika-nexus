@@ -11,6 +11,7 @@ from .models import Broadcast, IntegrationSetting, SmsLog
 logger = logging.getLogger("agrimika")
 
 BEEM_SEND_URL = "https://apisms.beem.africa/v1/send"
+BEEM_INFO_URL = "https://apisms.beem.africa/public/v1"
 BEEM_BATCH = 100
 
 
@@ -20,6 +21,77 @@ class SmsNotConfigured(Exception):
 
 def sms_ready() -> bool:
     return IntegrationSetting.get(IntegrationSetting.KIND_SMS).is_ready
+
+
+def _answer(ok: bool, sw: str, en: str, blocked: bool = False) -> dict:
+    """`blocked` means SMS cannot work until this is put right."""
+    return {"ok": ok, "detail": sw, "detailEn": en, "blocked": blocked}
+
+
+def _beem_info(setting: IntegrationSetting, path: str) -> tuple[int, dict]:
+    response = requests.get(f"{BEEM_INFO_URL}/{path}", timeout=15,
+                            auth=(setting.value("api_key"), setting.value("secret_key")))
+    try:
+        data = response.json()
+    except ValueError:
+        data = {}
+    return response.status_code, data if isinstance(data, dict) else {}
+
+
+def check_beem(setting: IntegrationSetting) -> dict:
+    """Ask Beem about the keys, the sender ID and the balance. Sends no SMS.
+
+    Beem needs the sender ID letter for letter, so a wrong capital letter is corrected here.
+    The caller saves `setting`.
+    """
+    try:
+        code, data = _beem_info(setting, "sender-names")
+    except requests.RequestException:
+        return _answer(False, "Imeshindikana kuwasiliana na Beem. Jaribu tena baadaye.",
+                       "Could not reach Beem. Try again later.")
+    if code in (401, 403):
+        return _answer(False, "Beem haikubali API key au secret key. Zinakili tena kutoka Beem.",
+                       "Beem does not accept the API key or secret key. Copy them again from Beem.", blocked=True)
+    names = data.get("data")
+    if code != 200 or not isinstance(names, list):
+        return _answer(False, f"Beem imejibu kosa ({code}). Jaribu tena baadaye.",
+                       f"Beem answered with an error ({code}). Try again later.")
+
+    typed = str(setting.value("sender_id")).strip()
+    found = {str(n.get("senderid") or ""): str(n.get("status") or "").lower() for n in names if isinstance(n, dict)}
+    same = [name for name in found if name.lower() == typed.lower()]
+    # The exact name first, then an approved one that differs only in capital letters.
+    same.sort(key=lambda name: (found[name] != "active", name != typed))
+    if not same:
+        active = ", ".join(name for name, state in found.items() if state == "active")
+        return _answer(False,
+                       f"Sender ID “{typed}” haipo kwenye akaunti yako ya Beem. " + (
+                           f"Zilizoidhinishwa: {active}." if active else "Omba sender ID kwenye Beem kwanza."),
+                       f"Sender ID “{typed}” is not in your Beem account. " + (
+                           f"Approved ones: {active}." if active else "Request one in Beem first."), blocked=True)
+    name = same[0]
+    if found[name] != "active":
+        if found[name] == "rejected":
+            return _answer(False, f"Beem imekataa sender ID “{name}”. Omba nyingine.",
+                           f"Beem rejected the sender ID “{name}”. Request another one.", blocked=True)
+        return _answer(False, f"Sender ID “{name}” bado haijaidhinishwa na Beem.",
+                       f"Beem has not approved the sender ID “{name}” yet.", blocked=True)
+    sw = en = ""
+    if name != setting.value("sender_id"):
+        setting.config = {**setting.config, "sender_id": name}
+        sw, en = f" Sender ID imesahihishwa kuwa “{name}”.", f" The sender ID was corrected to “{name}”."
+
+    try:
+        code, data = _beem_info(setting, "vendors/balance")
+        credit = (data.get("data") or {}).get("credit_balance") if code == 200 else None
+    except requests.RequestException:
+        credit = None
+    if isinstance(credit, (int, float)) and credit <= 0:
+        return _answer(False, f"Funguo ni sahihi, lakini salio la SMS limeisha. Ongeza salio kwenye Beem.{sw}",
+                       f"The keys are right, but there is no SMS credit left. Top up in Beem.{en}")
+    if credit is not None:
+        sw, en = f"{sw} Salio: SMS {credit:g}.", f"{en} Balance: {credit:g} SMS."
+    return _answer(True, f"Imeunganishwa na Beem.{sw}", f"Connected to Beem.{en}")
 
 
 def _beem_send(setting: IntegrationSetting, phones: list[str], message: str) -> tuple[bool, str]:

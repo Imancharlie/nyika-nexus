@@ -46,7 +46,7 @@ from integrations.deliver import deliver
 from integrations.models import Broadcast, IntegrationSetting, SmsLog
 from integrations.payments import check_key
 from integrations.push import send_push
-from integrations.sms import SmsNotConfigured, send_broadcast_async, send_sms
+from integrations.sms import SmsNotConfigured, check_beem, send_broadcast_async, send_sms
 from market.models import Order, OrderItem, OrderRequest, Payment, Product
 from market.serializers import ProductSerializer
 from support.models import SupportTicket, TicketMessage
@@ -665,6 +665,22 @@ class IntegrationDetailView(ManagerMixin, APIView):
             return None
         return IntegrationSetting.get(kind)
 
+    @staticmethod
+    def _check(setting):
+        """Ask the provider whether the saved keys work. None when there is nothing to ask."""
+        if not setting.is_configured:
+            return None
+        if setting.kind == IntegrationSetting.KIND_SMS:
+            return check_beem(setting)
+        if setting.kind == IntegrationSetting.KIND_PAYMENT:
+            ok, detail = check_key()
+        elif setting.kind == IntegrationSetting.KIND_AI:
+            from farm.advisor import ping
+            ok, detail = ping()
+        else:
+            return None
+        return {"ok": ok, "detail": detail}
+
     def put(self, request, kind):
         setting = self._get(kind)
         if not setting:
@@ -683,10 +699,26 @@ class IntegrationDetailView(ManagerMixin, APIView):
             if data["enabled"] and not setting.is_configured:
                 return Response({"detail": "Jaza sehemu zote zinazohitajika kabla ya kuwasha."},
                                 status=status.HTTP_400_BAD_REQUEST)
+        turn_on = bool(data.get("enabled")) and not setting.enabled
+        if "enabled" in data:
             setting.enabled = data["enabled"]
         setting.updated_by = request.user
-        setting.save()
-        return Response(IntegrationSerializer(setting).data)
+        check = None
+        if setting.kind == IntegrationSetting.KIND_SMS:
+            if turn_on or data.keys() & {"config", "secrets"}:
+                check = self._check(setting)
+            if turn_on and check and check["blocked"]:
+                # Switched on like this, nobody could sign up: every code would fail to arrive.
+                setting.enabled = False
+                setting.save()
+                return Response({"detail": check["detail"], "check": check}, status=status.HTTP_400_BAD_REQUEST)
+            setting.save()
+        else:
+            # These checks read the saved keys.
+            setting.save()
+            if turn_on or data.keys() & {"config", "secrets"}:
+                check = self._check(setting)
+        return Response({**IntegrationSerializer(setting).data, "check": check})
 
     def post(self, request, kind):
         """Send a test: SMS to the given phone, or a configuration check for payments."""
@@ -696,18 +728,12 @@ class IntegrationDetailView(ManagerMixin, APIView):
         if not setting.is_configured:
             return Response({"ok": False, "detail": "Jaza sehemu zote zinazohitajika kwanza."},
                             status=status.HTTP_400_BAD_REQUEST)
-        if kind == IntegrationSetting.KIND_PAYMENT:
-            ok, detail = check_key()
-            return Response({"ok": ok, "detail": detail})
+        if kind in (IntegrationSetting.KIND_PAYMENT, IntegrationSetting.KIND_AI):
+            return Response(self._check(setting))
         if kind == IntegrationSetting.KIND_PUSH:
             sent = send_push([request.user.pk], "Agrimika", "Taarifa zinafanya kazi.", "/admin")
             return Response({"ok": bool(sent), "detail": f"Sent to {sent} of your devices." if sent else
                              "Allow notifications on this device first, then try again."})
-        if kind == IntegrationSetting.KIND_AI:
-            from farm.advisor import ping
-            ok, detail = ping()
-            return Response({"ok": ok, "detail": detail})
-
         from accounts.serializers import PhoneField
 
         try:
@@ -715,13 +741,22 @@ class IntegrationDetailView(ManagerMixin, APIView):
         except ValidationError as exc:
             return Response({"ok": False, "detail": exc.detail[0] if isinstance(exc.detail, list) else exc.detail},
                             status=status.HTTP_400_BAD_REQUEST)
+        check = self._check(setting)
+        setting.save()  # The sender ID may have been corrected.
+        if not check["ok"]:
+            return Response(check)
         try:
             sent, _ = send_sms(phone, "AGRIMIKA: Huu ni ujumbe wa majaribio. SMS inafanya kazi!", purpose="test",
                                require_enabled=False)
         except SmsNotConfigured as exc:
             return Response({"ok": False, "detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         last = SmsLog.objects.filter(phone=phone, purpose="test").first()
-        return Response({"ok": bool(sent), "detail": last.provider_response if last else ""})
+        if sent:
+            return Response({"ok": True, "detail": f"SMS imetumwa kwenda {phone}. Angalia simu yako.",
+                             "detailEn": f"SMS sent to {phone}. Check your phone."})
+        reason = last.provider_response[:300] if last else ""
+        return Response({"ok": False, "detail": f"Beem haikutuma SMS. {reason}".strip(),
+                         "detailEn": f"Beem did not send the SMS. {reason}".strip()})
 
 
 class BroadcastViewSet(ManagerMixin, mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):

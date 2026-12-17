@@ -3,7 +3,8 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Concat
 from rest_framework import permissions, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -168,6 +169,40 @@ class RegisterView(APIView):
         return Response(auth_payload(user, request), status=status.HTTP_201_CREATED)
 
 
+MAX_SAME_NAME = 5
+
+
+class SeveralPeople(Exception):
+    pass
+
+
+def find_login(identifier: str, password: str):
+    """The account for a phone number, a username or a person's own name.
+
+    Names are not unique, so the password decides between people who share one.
+    """
+    identifier = " ".join(identifier.split())
+    phone = try_normalize(identifier)
+    exact = Q(username__iexact=identifier)
+    if phone:
+        exact |= Q(phone=phone)
+    tried = list(User.objects.filter(exact))
+    for user in tried:
+        if user.check_password(password):
+            return user
+    if phone or not identifier:
+        return None
+    named = list(User.objects.annotate(whole=Concat("first_name", Value(" "), "last_name"))
+                 .filter(Q(first_name__iexact=identifier) | Q(whole__iexact=identifier))
+                 .exclude(pk__in=[u.pk for u in tried])[:MAX_SAME_NAME + 1])
+    if len(named) > MAX_SAME_NAME:  # Checking a password is slow on purpose, so not for a whole crowd.
+        raise SeveralPeople
+    matches = [user for user in named if user.check_password(password)]
+    if len(matches) > 1:
+        raise SeveralPeople
+    return matches[0] if matches else None
+
+
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -176,14 +211,13 @@ class LoginView(APIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        identifier = serializer.validated_data["identifier"].strip()
-        phone = try_normalize(identifier)
-        query = Q(username__iexact=identifier)
-        if phone:
-            query |= Q(phone=phone)
-        user = User.objects.filter(query).first()
-        if not user or not user.check_password(serializer.validated_data["password"]):
-            return Response({"detail": "Jina la mtumiaji/namba ya simu au nenosiri si sahihi."},
+        try:
+            user = find_login(serializer.validated_data["identifier"], serializer.validated_data["password"])
+        except SeveralPeople:
+            return Response({"code": "use_phone", "detail": "Watu wengi wana jina hili. Tumia namba yako ya simu."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if not user:
+            return Response({"detail": "Jina, namba ya simu au nenosiri si sahihi."},
                             status=status.HTTP_400_BAD_REQUEST)
         if not user.is_active:
             return Response({"detail": "Akaunti hii imesimamishwa. Wasiliana na msaada."},

@@ -21,7 +21,7 @@ const Login = () => {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const found: typeof errors = {};
-    if (!identifier.trim()) found.identifier = L("Weka namba yako ya simu.", "Enter your phone number.");
+    if (!identifier.trim()) found.identifier = L("Weka jina au namba yako ya simu.", "Enter your name or phone number.");
     if (!password) found.password = L("Weka nenosiri.", "Enter your password.");
     setErrors(found);
     if (Object.keys(found).length || busy) return;
@@ -31,10 +31,12 @@ const Login = () => {
       navigate(from && from !== "/ingia" ? from : "/", { replace: true });
     } catch (err) {
       if (err instanceof ApiError && err.data?.code === "phone_unverified") return navigate("/thibitisha", { state: { ...err.data, from } });
+      if (err instanceof ApiError && err.data?.code === "use_phone")
+        return setErrors({ identifier: L("Watu wengi wana jina hili. Tumia namba yako ya simu.", "Several people have this name. Use your phone number.") });
       setErrors({
         form: err instanceof ApiError && err.status === 403
           ? L("Akaunti hii imesimamishwa. Wasiliana nasi.", "This account is suspended. Contact us.")
-          : authError(err, L, L("Namba au nenosiri si sahihi.", "Wrong number or password.")),
+          : authError(err, L, L("Jina, namba au nenosiri si sahihi.", "Wrong name, number or password.")),
       });
     } finally {
       setBusy(false);
@@ -46,7 +48,7 @@ const Login = () => {
       footer={<>{L("Huna akaunti?", "No account?")} <Link to="/jisajili" state={{ from }}>{L("Jisajili", "Sign up")}</Link></>}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormError message={errors.form} />
-        <AuthField label={L("Namba ya simu", "Phone number")} name="identifier" type="tel" inputMode="tel" autoComplete="username" autoCapitalize="none" placeholder="0712 345 678" value={identifier} onChange={(e) => { setIdentifier(e.target.value); setErrors({}); }} error={errors.identifier} />
+        <AuthField label={L("Jina au namba ya simu", "Name or phone number")} name="identifier" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={L("Juma Hassan au 0712 345 678", "Juma Hassan or 0712 345 678")} value={identifier} onChange={(e) => { setIdentifier(e.target.value); setErrors({}); }} error={errors.identifier} />
         <PasswordField label={L("Nenosiri", "Password")} name="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setErrors({}); }} error={errors.password} />
         <Link to="/sahau-nenosiri" state={{ phone: identifier }} className="-my-2 ml-auto flex min-h-11 items-center text-[14px] font-bold text-brand">{L("Umesahau nenosiri?", "Forgot password?")}</Link>
         <Button type="submit" busy={busy}>{L("Ingia", "Log in")}</Button>
