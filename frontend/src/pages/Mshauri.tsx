@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Clock, Menu, MessageSquare, RefreshCw, Send, X } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Clock, MessageSquare, RefreshCw, Send, X } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useLanguage } from "@/i18n/LanguageContext";
-import type { DashContext } from "@/layouts/DashLayout";
 
 type Role = "user" | "assistant";
 
@@ -261,7 +260,6 @@ const Typing = () => (
 
 const Mshauri = () => {
   const { t, lang } = useLanguage();
-  const { openMenu } = useOutletContext<DashContext>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const arrivingFromArticle = Boolean(searchParams.get("q")?.trim() && searchParams.get("n"));
@@ -293,7 +291,6 @@ const Mshauri = () => {
 
   useEffect(() => {
     const chat = document.querySelector(".advisor-chat") as HTMLElement | null;
-    const dash = document.querySelector(".dash") as HTMLElement | null;
     let timers: number[] = [];
     const update = () => {
       const vv = window.visualViewport;
@@ -301,12 +298,10 @@ const Mshauri = () => {
       const top = vv?.offsetTop ?? 0;
       setViewportHeight(height);
       if (!chat) return;
-      const narrow = window.matchMedia("(max-width: 900px)").matches;
-      const side = narrow || !dash
-        ? 0
-        : parseFloat(getComputedStyle(dash).getPropertyValue("--side")) || 268;
       chat.style.position = "fixed";
       chat.style.top = `${top}px`;
+      // On computers the sidebar (264px) stays visible.
+      const side = window.matchMedia("(min-width: 1024px)").matches ? 264 : 0;
       chat.style.left = `${side}px`;
       chat.style.width = `calc(100% - ${side}px)`;
       chat.style.height = `${height}px`;
@@ -521,14 +516,6 @@ const Mshauri = () => {
         <header className="chat-bar flex shrink-0 items-center gap-1 border-b border-border bg-white px-2">
           <button
             type="button"
-            className="chat-menu h-10 w-10 place-items-center rounded-full text-deep"
-            aria-label={t("shell.menu")}
-            onClick={openMenu}
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <button
-            type="button"
             className="grid h-10 w-10 place-items-center rounded-full text-deep"
             aria-label={t("c.back")}
             onClick={() => navigate(-1)}
@@ -569,7 +556,7 @@ const Mshauri = () => {
           </button>
         </header>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-gradient-to-b from-chip/80 to-white p-4 sm:p-5">
+        <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-background px-[max(1rem,calc(50%-380px))] py-4">
           {loadingHistory ? (
             <div className="flex h-full items-center">
               <Typing />
@@ -590,7 +577,7 @@ const Mshauri = () => {
                   <div
                     className={`rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
                       message.role === "user"
-                        ? "rounded-br-none bg-gradient-to-br from-emerald to-deep text-white"
+                        ? "rounded-br-none bg-brand text-white"
                         : "rounded-bl-none border border-primary/10 bg-white text-foreground"
                     }`}
                   >
@@ -611,7 +598,7 @@ const Mshauri = () => {
         </div>
 
         <form
-          className="chat-form shrink-0 border-t border-border bg-white px-3 pt-2"
+          className="chat-form shrink-0 border-t border-border bg-white px-[max(.75rem,calc(50%-380px))] pt-2"
           onSubmit={(event) => {
             event.preventDefault();
             void send(input, articleId);
@@ -638,7 +625,7 @@ const Mshauri = () => {
               type="submit"
               disabled={loading || loadingHistory || !input.trim()}
               aria-label={t("chat.ask_send")}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald to-deep text-white shadow-md transition-opacity disabled:opacity-40"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-md transition-opacity disabled:opacity-40"
             >
               <Send className="h-5 w-5" />
             </button>

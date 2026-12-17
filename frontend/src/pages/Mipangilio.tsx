@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { Bell, Globe, Info, KeyRound, Phone, Shield, UserRound } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Globe, KeyRound, Phone, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import PageHeader from "@/components/PageHeader";
 import { Switch } from "@/components/ui/switch";
@@ -9,14 +9,39 @@ import { useAuth, type AuthPayload, type User } from "@/context/AuthContext";
 import type { Lang } from "@/i18n/LanguageContext";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { api, ApiError, prettyPhone } from "@/lib/api";
+import { useConfig } from "@/hooks/useField";
+import { useL } from "@/lib/l";
+import { pushOn, pushSupported, turnOffPush, turnOnPush } from "@/lib/push";
 import { TZ_REGIONS } from "@/lib/regions";
 
-const settings = [
-  { id: "huduma", label: "set.alert_services", description: "set.alert_services_d" },
-  { id: "ushauri", label: "set.alert_advice", description: "set.alert_advice_d" },
-  { id: "mafunzo", label: "set.alert_learning", description: "set.alert_learning_d" },
-  { id: "mikopo", label: "set.alert_loans", description: "set.alert_loans_d" },
-] as const;
+/** Real switch: connects this phone to notifications, or disconnects it. */
+const PushSwitch = () => {
+  const { L } = useL();
+  const { data: config } = useConfig();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void pushOn().then(setOn); }, []);
+  const blocked = pushSupported() && Notification.permission === "denied";
+  const can = pushSupported() && !!config?.pushKey && !blocked;
+  const change = async (next: boolean) => {
+    setBusy(true);
+    if (next) {
+      const r = await turnOnPush(config!.pushKey);
+      setOn(r === "on");
+      if (r !== "on") toast.error(r === "blocked" ? L("Ruhusu arifa kwenye mipangilio ya simu.", "Allow notifications in your phone settings.") : L("Imeshindikana. Jaribu tena.", "It failed. Try again."));
+    } else { await turnOffPush(); setOn(false); }
+    setBusy(false);
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+      <div>
+        <p className="text-[15px] font-semibold">{L("Arifa za simu", "Phone notifications")}</p>
+        <p className="text-[12.5px] text-muted-foreground">{blocked ? L("Zimezuiwa kwenye mipangilio ya simu", "Blocked in your phone settings") : !can ? L("Weka programu kwenye simu kwanza", "Install the app on your phone first") : L("Oda, malipo, ripoti na makala", "Orders, payments, reports and articles")}</p>
+      </div>
+      <Switch checked={on} disabled={!can || busy} onCheckedChange={(v) => void change(v)} aria-label={L("Arifa za simu", "Phone notifications")} />
+    </div>
+  );
+};
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="rounded-2xl border border-border/70 bg-card">
@@ -30,12 +55,6 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const Mipangilio = () => {
   const { t } = useLanguage();
   const { user, setUser, acceptAuth } = useAuth();
-  const [enabled, setEnabled] = useState<Record<string, boolean>>({
-    huduma: true,
-    ushauri: true,
-    mafunzo: true,
-    mikopo: false,
-  });
   const [profile, setProfile] = useState({
     firstName: user?.firstName ?? "",
     lastName: user?.lastName ?? "",
@@ -118,18 +137,7 @@ const Mipangilio = () => {
       </Section>
 
       <Section title={t("set.alerts")}>
-        {settings.map((item) => (
-          <div key={item.id} className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3.5 last:border-b-0">
-            <div>
-              <p className="text-sm font-medium">{t(item.label)}</p>
-              <p className="text-xs text-muted-foreground">{t(item.description)}</p>
-            </div>
-            <Switch
-              checked={enabled[item.id]}
-              onCheckedChange={(checked) => setEnabled((prev) => ({ ...prev, [item.id]: checked }))}
-            />
-          </div>
-        ))}
+        <PushSwitch />
       </Section>
 
       <Section title={t("set.general")}>
@@ -182,20 +190,6 @@ const Mipangilio = () => {
         </form>
       </Section>
 
-      <section className="space-y-3 rounded-2xl border border-border/70 bg-card p-4">
-        <div className="flex items-center gap-3">
-          <Shield className="h-5 w-5 text-primary" />
-          <p className="text-sm font-medium">{t("set.privacy")}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Info className="h-5 w-5 text-primary" />
-          <p className="text-sm font-medium">{t("set.about")}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <Bell className="h-5 w-5 text-primary" />
-          <p className="text-sm font-medium">{t("set.version")}: 1.0.0</p>
-        </div>
-      </section>
     </div>
   );
 };

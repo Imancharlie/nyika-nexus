@@ -1,4 +1,5 @@
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlparse
@@ -127,6 +128,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Farmers' reports. Only sent through the API to their owner. Never let the web server share this folder.
+PRIVATE_ROOT = BASE_DIR / "private_files"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -152,7 +155,11 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    "DEFAULT_THROTTLE_RATES": {"otp": "5/hour", "login": "20/hour"},
+    # Per internet address. Farmers on one mobile network can share an address, so codes are
+    # also limited per phone number (OTP_PER_PHONE_HOUR).
+    "DEFAULT_THROTTLE_RATES": {"otp": "60/hour", "otp_check": "200/hour", "login": "20/hour"},
+    # Nginx adds the real address last; anything before it can be made up by the caller.
+    "NUM_PROXIES": 1,
 }
 
 SIMPLE_JWT = {
@@ -166,6 +173,16 @@ OTP_LENGTH = 6
 OTP_TTL_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5
 OTP_RESEND_SECONDS = 60
+OTP_PER_PHONE_HOUR = 5
+SIGNUP_TICKET_MINUTES = 60
+# For testing without SMS: codes are printed in the server window. Never works when DEBUG is off.
+OTP_CONSOLE = DEBUG and env_bool("OTP_CONSOLE")
+
+# Where farmers open the app, and where payment and push services can reach this server.
+PUBLIC_APP_URL = env("PUBLIC_APP_URL", "https://agrimika.netlify.app").rstrip("/")
+# SMS, push and similar work runs after the response. Tests run it at once.
+RUN_INLINE = "test" in sys.argv
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
 LOGGING = {
     "version": 1,
@@ -177,5 +194,5 @@ LOGGING = {
 # Fallback only. The admin dashboard (Anthropic) is what Mshauri uses when it is switched on.
 AI_API_KEY = env("AI_API_KEY")
 AI_BASE_URL = env("AI_BASE_URL", "https://api.anthropic.com").rstrip("/")
-AI_MODEL = env("AI_MODEL", "claude-sonnet-4-5")
+AI_MODEL = env("AI_MODEL", "claude-sonnet-5-5")
 AI_TIMEOUT = 55

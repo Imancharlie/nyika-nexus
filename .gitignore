@@ -21,6 +21,7 @@ __pycache__/
 db.sqlite3
 .env
 backend/media/
+backend/private_files/
 backend/staticfiles/
 
 # Editor directories and files

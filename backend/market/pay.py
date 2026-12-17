@@ -1,0 +1,76 @@
+"""Starting a payment, for field services and for the shop."""
+import re
+from datetime import timedelta
+
+from django.utils import timezone
+from rest_framework import serializers, status
+from rest_framework.response import Response
+
+from accounts.serializers import PhoneField
+from farm.models import AppSettings
+from farm.team import tell_team
+from integrations import payments as gateway
+
+from .models import Payment
+from .serializers import PaymentSerializer
+
+
+class StartPaymentSerializer(serializers.Serializer):
+    method = serializers.ChoiceField(choices=["mobile", "lipa", "bank"], default="mobile")
+    phone = PhoneField(required=False)
+    code = serializers.CharField(required=False, allow_blank=True, max_length=60)
+
+    def validate(self, attrs):
+        rules = AppSettings.load()
+        method = attrs["method"]
+        if method in {"lipa", "bank"}:
+            if not (rules.lipa_number if method == "lipa" else rules.bank_account_number):
+                raise serializers.ValidationError({"method": "Njia hii ya malipo haipo kwa sasa."})
+            attrs["code"] = re.sub(r"\s+", "", attrs.get("code", "")).upper()
+            if len(attrs["code"]) < 4:
+                raise serializers.ValidationError({"code": "Andika namba ya muamala wako."})
+            if Payment.objects.filter(payer_code=attrs["code"]).exclude(status="imeshindikana").exists():
+                raise serializers.ValidationError({"code": "Namba hii ya muamala imeshatumika."})
+        return attrs
+
+
+def start_payment(request, *, amount: int, description: str, order=None, service_request=None) -> Response:
+    """Returns {"payment", "gateway"} where gateway is pending_confirmation, manual or failed."""
+    serializer = StartPaymentSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+    target = {"order": order} if order else {"service_request": service_request}
+    phone = data.get("phone") or (order.phone if order else request.user.phone)
+    waiting = Payment.objects.filter(user=request.user, status="inasubiri", **target)
+
+    if data["method"] == "mobile":
+        recent = waiting.filter(method="mobile", phone=phone, amount=amount,
+                                created_at__gte=timezone.now() - timedelta(seconds=60)).first()
+        if recent and recent.provider_reference:
+            # A double tap must not send two requests to the same phone.
+            return Response({"payment": PaymentSerializer(recent).data, "gateway": "pending_confirmation"})
+
+    payment = Payment.objects.create(user=request.user, amount=amount, phone=phone, description=description,
+                                     method=data["method"], payer_code=data.get("code", ""), **target)
+    if data["method"] != "mobile":
+        tell_team("payment", "Malipo ya kuangalia", f"{description}: TSh {amount:,}, namba {payment.payer_code}",
+                  "/admin/malipo", en=("A payment to check", f"{description}: TSh {amount:,}, code {payment.payer_code}"))
+        return Response({"payment": PaymentSerializer(payment).data, "gateway": "manual"},
+                        status=status.HTTP_201_CREATED)
+
+    result = gateway.initiate(payment)
+    payment.refresh_from_db()  # The webhook can be faster than this answer.
+    payment.provider_reference = payment.provider_reference or result["provider_reference"]
+    payment.provider_message = result["message"][:255]
+    configured = result["message"] != "not_configured"
+    if not result["ok"] and configured and payment.status == "inasubiri":
+        payment.status = "imeshindikana"
+    payment.save(update_fields=["provider_reference", "provider_message", "status"])
+    if not configured and not order:
+        payment.delete()
+        return Response({"detail": "Malipo ya simu hayajawashwa bado. Chagua njia nyingine au wasiliana nasi."},
+                        status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    return Response({
+        "payment": PaymentSerializer(payment).data,
+        "gateway": "pending_confirmation" if result["ok"] else "failed" if configured else "manual",
+    }, status=status.HTTP_201_CREATED)

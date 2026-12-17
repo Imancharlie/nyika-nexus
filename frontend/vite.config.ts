@@ -22,21 +22,35 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       registerType: "autoUpdate",
       devOptions: { enabled: false },
+      includeAssets: ["photos/*.webp", "brand/mark-color.png"],
       workbox: {
+        importScripts: ["push-sw.js"],
+        globPatterns: ["**/*.{js,css,html,woff2}"],
+        // Only Latin letters are kept for offline use.
+        globIgnores: ["push-sw.js", "**/*cyrillic*", "**/*greek*", "**/*vietnamese*"],
+        cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [/^\/api\//, /^\/media\//, /^\/django-admin/],
         runtimeCaching: [
           { urlPattern: /\/api\//, handler: "NetworkOnly" },
         ],
       },
       manifest: {
-        name: "AGRIMIKA — Kilimo ni Maisha",
-        short_name: "AGRIMIKA",
-        description: "Jifunze kilimo bora, nunua pembejeo na ungana na wakulima wenzako.",
+        id: "/",
+        name: "Agrimika",
+        short_name: "Agrimika",
+        description: "Huduma za droni za kilimo, ramani na ripoti za shamba lako.",
         lang: "sw",
-        theme_color: "#03160D",
-        background_color: "#F2FBF5",
+        theme_color: "#F1F2F3",
+        background_color: "#F1F2F3",
         display: "standalone",
         start_url: "/",
+        scope: "/",
+        categories: ["business", "productivity"],
+        shortcuts: [
+          { name: "Agiza huduma", url: "/huduma" },
+          { name: "Oda zangu", url: "/oda" },
+          { name: "Shamba Langu", url: "/shamba" },
+        ],
         icons: [
           { src: "assets/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
           { src: "assets/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setAuthLostHandler, tokens } from "@/lib/api";
+import { dropPush } from "@/lib/push";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -16,6 +17,7 @@ export type User = {
   language: "sw" | "en";
   avatar: string;
   isStaff: boolean;
+  role: "" | "manager" | "agronomist" | "pilot" | "finance";
   dateJoined: string;
 };
 
@@ -47,7 +49,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const { setLang } = useLanguage();
 
   const logout = useCallback(() => {
+    // The next person to use this phone must not receive this person's messages.
+    void dropPush(tokens.get()?.access);
     tokens.set(null);
+    localStorage.removeItem("agrimika-farm-draft");
     setUser(null);
     queryClient.clear();
   }, [queryClient]);

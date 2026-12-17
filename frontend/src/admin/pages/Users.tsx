@@ -1,3 +1,4 @@
+import { Face } from "@/app/kit";
 import { useState } from "react";
 import { adminApi, fmtDate, fmtDay, useAdminList, useAdminMutation } from "../lib";
 import { PageTitle, Pager, Pill, SearchBox, Select, Table, Td } from "../ui";
@@ -5,6 +6,7 @@ import { prettyPhone } from "@/lib/api";
 import { TZ_REGIONS } from "@/lib/regions";
 import { useAuth, type User } from "@/context/AuthContext";
 import { Switch } from "@/components/ui/switch";
+import { tr } from "../sw";
 
 type AdminUser = User & { isActive: boolean; lastLogin: string | null; ordersCount: number };
 
@@ -29,9 +31,9 @@ const Users = () => {
 
   return (
     <div>
-      <PageTitle title="Users" subtitle="Everyone who has registered on AGRIMIKA." />
+      <PageTitle title={tr("Users")} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Name, username or phone" />
+        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={tr("Name, username or phone")} />
         <Select value={role} onChange={(v) => { setRole(v); setPage(1); }} options={[{ value: "", label: "All roles" }, { value: "farmers", label: "Farmers" }, { value: "staff", label: "Staff (admins)" }]} />
         <Select value={verified} onChange={(v) => { setVerified(v); setPage(1); }} options={[{ value: "", label: "Any phone status" }, { value: "true", label: "Phone verified" }, { value: "false", label: "Not verified" }]} />
         <Select value={region} onChange={(v) => { setRegion(v); setPage(1); }} options={[{ value: "", label: "All regions" }, ...TZ_REGIONS.map((r) => ({ value: r, label: r }))]} />
@@ -42,7 +44,7 @@ const Users = () => {
           <tr key={u.id} className="hover:bg-chip/30">
             <Td>
               <div className="flex items-center gap-3">
-                <img src={u.avatar} alt="" className="h-9 w-9 rounded-full bg-chip" />
+                <Face src={u.avatar} name={u.fullName} className="h-10 w-10 bg-inset text-[13px]" />
                 <div>
                   <p className="font-semibold">{u.fullName}</p>
                   <p className="text-xs text-muted-foreground">@{u.username}</p>
@@ -54,9 +56,9 @@ const Users = () => {
               <button
                 type="button"
                 onClick={() => update.mutate({ id: u.id, body: { phoneVerified: !u.phoneVerified } })}
-                title="Click to toggle"
+                title={tr("Click to toggle")}
               >
-                {u.phoneVerified ? <Pill tone="green">verified</Pill> : <Pill tone="amber">not verified</Pill>}
+                {u.phoneVerified ? <Pill tone="green">verified</Pill> : <Pill tone="amber">{tr("not verified")}</Pill>}
               </button>
             </Td>
             <Td>{u.region || "—"}</Td>

@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { adminApi, fmtDate, useAdminList, useAdminMutation, useAdminQuery } from "../lib";
 import { Btn, Card, Field, inputClass, PageTitle, Pager, Pill, SearchBox, Select, statusTone, Table, Td } from "../ui";
 import { TZ_REGIONS } from "@/lib/regions";
+import { tr } from "../sw";
 
 type Broadcast = {
   id: number; message: string; audience: string; region: string; recipientsCount: number; sentCount: number;
@@ -29,16 +30,16 @@ const Composer = () => {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!confirm(`Send this announcement to ${count?.count ?? 0} farmer(s)?`)) return;
+    if (!confirm(`${tr("Send announcement")}: ${count?.count ?? 0} ${tr("farmer(s)")}?`)) return;
     await send.mutateAsync(undefined);
     setMessage("");
   };
 
   return (
     <Card>
-      <h2 className="mb-4 flex items-center gap-2 font-bold"><Megaphone className="h-5 w-5 text-emerald" /> New announcement</h2>
+      <h2 className="mb-4 flex items-center gap-2 font-bold"><Megaphone className="h-5 w-5 text-emerald" /> {tr("New announcement")}</h2>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Message" hint={`${message.length} characters · ${parts} SMS per farmer`}>
+        <Field label="Message" hint={`${message.length} / ${parts} SMS`}>
           <textarea required maxLength={640} rows={4} className={inputClass} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="AGRIMIKA: Mbolea ya DAP sasa inapatikana kwa TSh 85,000…" />
         </Field>
         <div className="flex flex-wrap items-end gap-3">
@@ -50,15 +51,15 @@ const Composer = () => {
               <Select value={region} onChange={setRegion} options={TZ_REGIONS.map((r) => ({ value: r, label: r }))} />
             </Field>
           )}
-          <p className="pb-2 text-sm text-muted-foreground"><b className="text-foreground">{count?.count ?? "…"}</b> farmer(s)</p>
+          <p className="pb-2 text-sm text-muted-foreground"><b className="text-foreground">{count?.count ?? "…"}</b> {tr("farmer(s)")}</p>
         </div>
         <div className="flex flex-wrap gap-6 text-sm">
-          <label className="flex items-center gap-2"><Switch checked={sendSms && !smsOff} disabled={!!smsOff} onCheckedChange={setSendSms} /> Send by SMS</label>
-          <label className="flex items-center gap-2"><Switch checked={inApp} onCheckedChange={setInApp} /> Show in app notifications</label>
+          <label className="flex items-center gap-2"><Switch checked={sendSms && !smsOff} disabled={!!smsOff} onCheckedChange={setSendSms} /> {tr("Send by SMS")}</label>
+          <label className="flex items-center gap-2"><Switch checked={inApp} onCheckedChange={setInApp} /> {tr("Show in app notifications")}</label>
         </div>
         {smsOff && (
           <p className="flex items-center gap-2 rounded-xl bg-gold/15 p-3 text-sm">
-            <AlertTriangle className="h-4 w-4 text-[#8a5a00]" /> SMS is off. <Link to="/admin/integrations" className="font-semibold text-emerald">Add your Beem API key</Link> to send SMS. In-app notifications still work.
+            <AlertTriangle className="h-4 w-4 text-[#8a5a00]" /> {tr("SMS is off.")} <Link to="/admin/integrations" className="font-semibold text-emerald">{tr("Add your Beem API key")}</Link>
           </p>
         )}
         <Btn type="submit" disabled={send.isPending || !message.trim() || (!inApp && (!sendSms || !!smsOff))}>
@@ -78,12 +79,12 @@ const Sms = () => {
 
   return (
     <div className="space-y-6">
-      <PageTitle title="SMS & Broadcasts" subtitle="Send announcements to all farmers or one region, and see every SMS sent." />
+      <PageTitle title={tr("SMS & Broadcasts")} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Composer />
         <Card>
-          <h2 className="mb-4 font-bold">Recent announcements</h2>
-          {!broadcasts?.results.length && <p className="text-sm text-muted-foreground">None yet.</p>}
+          <h2 className="mb-4 font-bold">{tr("Recent announcements")}</h2>
+          {!broadcasts?.results.length && <p className="text-sm text-muted-foreground">{tr("None yet.")}</p>}
           <ul className="space-y-3">
             {broadcasts?.results.slice(0, 8).map((b) => (
               <li key={b.id} className="rounded-2xl bg-chip/50 p-3 text-sm">
@@ -100,9 +101,9 @@ const Sms = () => {
       </div>
 
       <div>
-        <h2 className="mb-3 text-lg font-bold">SMS log</h2>
+        <h2 className="mb-3 text-lg font-bold">{tr("SMS log")}</h2>
         <div className="mb-4 flex flex-wrap gap-2">
-          <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Phone or text" />
+          <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={tr("Phone or text")} />
           <Select value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: "All" }, { value: "sent", label: "Sent" }, { value: "failed", label: "Failed" }]} />
         </div>
         <Table head={["When", "Phone", "Purpose", "Message", "Status"]} loading={isLoading} empty={!logs?.results.length}>

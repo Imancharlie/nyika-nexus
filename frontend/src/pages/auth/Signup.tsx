@@ -1,199 +1,180 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Loader2 } from "lucide-react";
-import AuthShell, { AuthField, FormError, PasswordField } from "@/components/auth/AuthShell";
-import { useAuth, type AuthPayload, type PendingVerification } from "@/context/AuthContext";
-import { useLanguage, type Lang } from "@/i18n/LanguageContext";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Button, Field, fieldClass } from "@/app/kit";
+import AuthShell, { AuthField, FormError, PasswordField, PhoneInput } from "@/components/auth/AuthShell";
+import CodeInput, { Resend } from "@/components/auth/CodeInput";
+import { EASY_PASSWORD, WRONG_CODE, authError, localPhone } from "@/components/auth/errors";
+import { useAuth, type AuthPayload } from "@/context/AuthContext";
 import { api, ApiError, normalizePhone } from "@/lib/api";
+import { useL } from "@/lib/l";
 import { TZ_REGIONS } from "@/lib/regions";
 
-type Form = {
-  username: string;
-  firstName: string;
-  lastName: string;
-  phone: string;
-  region: string;
-  language: Lang;
-  password: string;
-  passwordConfirm: string;
+/** Kept while this tab is open, so nothing is lost when the farmer leaves to read the SMS. */
+type Progress = { phone: string; name?: string; until?: number; ticket?: string; verified?: boolean };
+const KEY = "agrimika_signup";
+const read = (): Progress | null => {
+  try { return JSON.parse(sessionStorage.getItem(KEY) ?? "null"); } catch { return null; }
 };
 
 const Signup = () => {
-  const { t, lang, setLang } = useLanguage();
+  const { L, lang } = useL();
   const { acceptAuth } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
   const [params] = useSearchParams();
-  const [form, setForm] = useState<Form>({
-    username: "",
-    firstName: "",
-    lastName: "",
-    phone: (params.get("phone") ?? "").replace(/^\+255/, "0"),
-    region: "",
-    language: lang,
-    password: "",
-    passwordConfirm: "",
-  });
-  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Progress | null>(read);
+  const [phone, setPhone] = useState(() => localPhone(saved?.phone ?? normalizePhone(params.get("phone") ?? "") ?? ""));
+  const [code, setCode] = useState("");
+  const [name, setName] = useState(() => saved?.name ?? "");
+  const [form, setForm] = useState({ region: "", password: "" });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [taken, setTaken] = useState(false);
   const [busy, setBusy] = useState(false);
+  const step = !saved ? 1 : saved.ticket ? 3 : 2;
 
-  useEffect(() => {
-    setForm((f) => (f.language === lang ? f : { ...f, language: lang }));
-  }, [lang]);
+  const keep = (p: Progress | null) => {
+    if (p) sessionStorage.setItem(KEY, JSON.stringify(p));
+    else sessionStorage.removeItem(KEY);
+    setSaved(p);
+    setErrors({});
+    setCode("");
+  };
+  useEffect(() => { window.scrollTo(0, 0); }, [step]);
 
-  const pickLanguage = (next: Lang) => {
-    setLang(next);
-    setForm((f) => ({ ...f, language: next }));
+  const hasAccount = (err: unknown) => {
+    if (!(err instanceof ApiError) || err.data?.code !== "has_account") return false;
+    keep(null);
+    setTaken(true);
+    return true;
   };
 
-  const set = (key: keyof Form) => (e: { target: { value: string } }) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-    setErrors((errs) => ({ ...errs, [key]: undefined }));
+  const sendCode = async (number: string, who = saved?.name ?? name.trim()) => {
+    const r = await api.post<{ codeSent: boolean; phone: string; resendIn?: number; ticket?: string }>("/auth/signup/request/", { phone: number, language: lang }, false);
+    keep(r.codeSent ? { phone: r.phone, name: who, until: Date.now() + (r.resendIn ?? 60) * 1000 } : { phone: r.phone, name: who, ticket: r.ticket });
   };
 
-  const validate = () => {
-    const errs: typeof errors = {};
-    if (!/^[A-Za-z0-9_.]{3,30}$/.test(form.username)) errs.username = t("auth.err_username");
-    if (!form.firstName.trim()) errs.firstName = t("auth.err_required");
-    if (!form.lastName.trim()) errs.lastName = t("auth.err_required");
-    if (!normalizePhone(form.phone)) errs.phone = t("auth.err_phone");
-    if (form.password.length < 8) errs.password = t("auth.err_short");
-    if (form.password !== form.passwordConfirm) errs.passwordConfirm = t("auth.err_match");
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  const submit = async (e: FormEvent) => {
+  const submitPhone = async (e: FormEvent) => {
     e.preventDefault();
-    setFormError(null);
-    if (!validate()) return;
+    if (busy) return;
+    const number = normalizePhone(phone);
+    const found: Record<string, string> = {};
+    if (!name.trim()) found.name = L("Andika jina lako.", "Enter your name.");
+    if (!number) found.phone = L("Weka namba sahihi, mfano 0712 345 678.", "Enter a valid number, e.g. 0712 345 678.");
+    if (!number || found.name) {
+      setErrors(found);
+      return document.getElementById(found.name ? "name" : "phone")?.focus();
+    }
     setBusy(true);
     try {
-      const res = await api.post<AuthPayload | PendingVerification>(
-        "/auth/register/",
-        { ...form, phone: normalizePhone(form.phone) },
-        false,
-      );
-      if ("requiresVerification" in res && res.requiresVerification) {
-        navigate("/thibitisha", { state: res });
-        return;
-      }
-      const user = acceptAuth(res as AuthPayload);
-      navigate(user.isStaff ? "/admin" : "/", { replace: true });
+      await sendCode(number);
     } catch (err) {
-      if (err instanceof ApiError) {
-        const fieldErrors: typeof errors = {};
-        (Object.keys(form) as (keyof Form)[]).forEach((k) => {
-          const msg = err.field(k);
-          if (msg) fieldErrors[k] = msg;
-        });
-        setErrors(fieldErrors);
-        if (!Object.keys(fieldErrors).length)
-          setFormError(err.status === 0 ? t("auth.err_network") : err.message || t("auth.err_generic"));
-      } else setFormError(t("auth.err_generic"));
+      if (!hasAccount(err)) setErrors({ form: authError(err, L) });
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <AuthShell
-      title={t("auth.signup_title")}
-      subtitle={t("auth.signup_sub")}
-      footer={
-        <>
-          {t("auth.have_account")}{" "}
-          <Link to="/ingia" className="font-semibold text-emerald hover:underline">
-            {t("auth.login_link")}
-          </Link>
-        </>
+  const submitCode = async (value: string) => {
+    if (!saved || busy || value.length !== 6) return;
+    setBusy(true);
+    setErrors({});
+    try {
+      const { ticket } = await api.post<{ ticket: string }>("/auth/signup/confirm/", { phone: saved.phone, code: value }, false);
+      keep({ phone: saved.phone, name: saved.name, ticket, verified: true });
+    } catch (err) {
+      setCode("");
+      setErrors({ code: authError(err, L, L(...WRONG_CODE)) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitDetails = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!saved?.ticket || busy) return;
+    const found: Record<string, string> = {};
+    if (form.password.length < 8) found.password = L("Weka herufi 8 au zaidi.", "Use 8 characters or more.");
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) return document.getElementById(first)?.focus();
+    setBusy(true);
+    try {
+      // "Asha Juma Said": the first word is the first name, the rest is the surname.
+      const [firstName, ...rest] = (saved.name ?? "").trim().split(/\s+/);
+      const user = await api.post<AuthPayload>("/auth/register/", { ...form, firstName, lastName: rest.join(" "), ticket: saved.ticket, language: lang }, false);
+      sessionStorage.removeItem(KEY);
+      acceptAuth(user);
+      // Next: the farm steps. They can be skipped, and the home page reminds the farmer to finish them.
+      navigate("/shamba/ongeza", { replace: true, state: { welcome: true, next: from && from !== "/" ? from : "/" } });
+    } catch (err) {
+      if (hasAccount(err)) return;
+      if (err instanceof ApiError && err.data?.code === "start_again") {
+        keep(null);
+        return setErrors({ form: L("Muda umeisha. Thibitisha namba yako tena.", "Time ran out. Confirm your number again.") });
       }
-    >
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <FormError message={formError} />
-        <AuthField
-          label={t("auth.username")}
-          name="username"
-          autoComplete="username"
-          autoCapitalize="none"
-          value={form.username}
-          onChange={set("username")}
-          error={errors.username}
-          hint={t("auth.username_hint")}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <AuthField label={t("auth.first_name")} name="firstName" autoComplete="given-name" value={form.firstName} onChange={set("firstName")} error={errors.firstName} />
-          <AuthField label={t("auth.last_name")} name="lastName" autoComplete="family-name" value={form.lastName} onChange={set("lastName")} error={errors.lastName} />
-        </div>
-        <AuthField
-          label={t("auth.phone")}
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel-national"
-          placeholder="0712 345 678"
-          value={form.phone}
-          onChange={set("phone")}
-          error={errors.phone}
-          hint={t("auth.phone_hint")}
-        />
-        <div className="space-y-1.5">
-          <label htmlFor="region" className="text-sm font-semibold">
-            {t("auth.region")} <span className="font-normal text-muted-foreground">({t("common.optional")})</span>
-          </label>
-          <select
-            id="region"
-            value={form.region}
-            onChange={set("region")}
-            className="min-h-[52px] w-full rounded-2xl border-[1.5px] border-[#BFE3CB] bg-white px-4 text-base outline-none focus:border-emerald focus:ring-4 focus:ring-emerald/15"
-          >
-            <option value="">{t("auth.region_pick")}</option>
-            {TZ_REGIONS.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <p className="text-sm font-semibold">{t("auth.language")}</p>
-          <div className="grid grid-cols-2 gap-3" role="group" aria-label={t("auth.language")}>
-            {(["sw", "en"] as const).map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={form.language === code}
-                onClick={() => pickLanguage(code)}
-                className={
-                  form.language === code
-                    ? "min-h-[52px] rounded-2xl bg-forest text-base font-semibold text-white"
-                    : "min-h-[52px] rounded-2xl border-[1.5px] border-[#BFE3CB] bg-white text-base font-semibold text-foreground"
-                }
-              >
-                {code === "sw" ? "Kiswahili" : "English"}
-              </button>
-            ))}
+      setErrors(err instanceof ApiError && err.field("password") ? { password: L(...EASY_PASSWORD) } : { form: authError(err, L) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => {
+    setForm({ ...form, [key]: e.target.value });
+    setErrors(({ [key]: _gone, ...rest }) => rest);
+  };
+
+  if (step === 2)
+    return (
+      <AuthShell step={2} onBack={() => keep(null)} title={L("Weka msimbo", "Enter the code")}
+        subtitle={<>{L("Tumeutuma kwa SMS kwenda", "We sent it by SMS to")} <b className="whitespace-nowrap text-ink">{localPhone(saved.phone)}</b></>}
+        footer={<button type="button" onClick={() => keep(null)} className="min-h-11 font-bold text-brand">{L("Badilisha namba", "Change number")}</button>}>
+        <form onSubmit={(e) => { e.preventDefault(); void submitCode(code); }} className="flex flex-col gap-4">
+          <CodeInput value={code} onChange={(v) => { setCode(v); if (v) setErrors({}); }} onComplete={submitCode} error={!!errors.code} />
+          {errors.code && <p role="alert" className="text-[13px] font-semibold text-alert">{errors.code}</p>}
+          <Button type="submit" busy={busy} disabled={code.length !== 6}>{L("Thibitisha", "Confirm")}</Button>
+          <Resend until={saved.until ?? 0} onResend={async () => {
+            try { await sendCode(saved.phone); toast.success(L("Msimbo mpya umetumwa.", "A new code was sent.")); }
+            catch (err) { if (!hasAccount(err)) setErrors({ code: authError(err, L) }); }
+          }} />
+        </form>
+      </AuthShell>
+    );
+
+  if (step === 3)
+    return (
+      <AuthShell step={3} onBack={() => keep(null)} title={L("Weka nenosiri", "Choose a password")}
+        subtitle={<>{saved.name && <>{saved.name} · </>}{localPhone(saved.phone)}{saved.verified && <b className="text-brand"> · {L("Imethibitishwa", "Confirmed")}</b>}</>}>
+        <form onSubmit={submitDetails} noValidate className="flex flex-col gap-4">
+          <FormError message={errors.form} />
+          {/* Lets the phone save the password together with the number. */}
+          <input type="text" name="username" autoComplete="username" value={saved.phone} readOnly hidden />
+          <Field label={L("Mkoa (si lazima)", "Region (optional)")}>
+            <select className={`${fieldClass} min-h-[56px]`} value={form.region} onChange={set("region")}>
+              <option value="">{L("Chagua mkoa", "Choose region")}</option>
+              {TZ_REGIONS.map((r) => <option key={r}>{r}</option>)}
+            </select>
+          </Field>
+          <PasswordField autoFocus label={L("Nenosiri", "Password")} name="password" autoComplete="new-password" value={form.password} onChange={set("password")} error={errors.password} hint={L("Herufi 8 au zaidi.", "8 characters or more.")} />
+          <Button type="submit" busy={busy} className="mt-2">{L("Fungua akaunti", "Create account")}</Button>
+        </form>
+      </AuthShell>
+    );
+
+  return (
+    <AuthShell step={1} title={L("Fungua akaunti", "Create your account")} subtitle={L("Tutakutumia msimbo kwa SMS.", "We will send you a code by SMS.")}
+      footer={!taken && <>{L("Una akaunti?", "Have an account?")} <Link to="/ingia" state={{ from }}>{L("Ingia", "Log in")}</Link></>}>
+      <form onSubmit={submitPhone} noValidate className="flex flex-col gap-4">
+        <FormError message={errors.form} />
+        <AuthField label={L("Jina lako", "Your name")} name="name" autoComplete="name" maxLength={80} autoFocus value={name} onChange={(e) => { setName(e.target.value); setErrors({}); }} error={errors.name} />
+        <PhoneInput value={phone} onChange={(e) => { setPhone(e.target.value); setErrors({}); setTaken(false); }} error={errors.phone} />
+        {taken ? (
+          <div role="alert" className="flex flex-col gap-3 rounded-2xl bg-card p-4">
+            <p className="text-[15px] font-semibold">{L("Namba hii tayari ina akaunti.", "This number already has an account.")}</p>
+            <Button onClick={() => navigate("/ingia", { state: { from, phone } })}>{L("Ingia", "Log in")}</Button>
           </div>
-        </div>
-        <PasswordField
-          label={t("auth.password")}
-          name="password"
-          autoComplete="new-password"
-          value={form.password}
-          onChange={set("password")}
-          error={errors.password}
-          hint={t("auth.password_hint")}
-        />
-        <PasswordField
-          label={t("auth.password_confirm")}
-          name="passwordConfirm"
-          autoComplete="new-password"
-          value={form.passwordConfirm}
-          onChange={set("passwordConfirm")}
-          error={errors.passwordConfirm}
-        />
-        <button type="submit" disabled={busy} className="btn-lime mt-2 w-full text-base">
-          {busy && <Loader2 className="h-5 w-5 animate-spin" />}
-          {t("auth.signup_btn")}
-        </button>
+        ) : <Button type="submit" busy={busy}>{L("Endelea", "Continue")}</Button>}
       </form>
     </AuthShell>
   );

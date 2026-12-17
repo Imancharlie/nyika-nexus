@@ -1,141 +1,125 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import AuthShell, { AuthField, FormError, PasswordField } from "@/components/auth/AuthShell";
-import CodeInput from "@/components/auth/CodeInput";
+import { Button } from "@/app/kit";
+import AuthShell, { FormError, PasswordField, PhoneInput } from "@/components/auth/AuthShell";
+import CodeInput, { Resend } from "@/components/auth/CodeInput";
+import { EASY_PASSWORD, WRONG_CODE, authError, localPhone } from "@/components/auth/errors";
 import { useAuth, type AuthPayload } from "@/context/AuthContext";
-import { useLanguage } from "@/i18n/LanguageContext";
 import { api, ApiError, normalizePhone } from "@/lib/api";
+import { useL } from "@/lib/l";
 
-type Sent = { phone: string; phoneMasked: string; resendIn: number };
+type Sent = { phone: string; until: number; ticket?: string };
 
+/** Phone number, then the code, then the new password typed twice. */
 const ForgotPassword = () => {
-  const { t } = useLanguage();
+  const { L } = useL();
   const { acceptAuth } = useAuth();
   const navigate = useNavigate();
-  const [phone, setPhone] = useState("");
+  const given = (useLocation().state as { phone?: string } | null)?.phone ?? "";
+  const [phone, setPhone] = useState(normalizePhone(given) ? given : "");
   const [sent, setSent] = useState<Sent | null>(null);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [again, setAgain] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(0);
+  const step = !sent ? 1 : sent.ticket ? 3 : 2;
 
-  useEffect(() => {
-    if (wait <= 0) return;
-    const id = setTimeout(() => setWait((w) => w - 1), 1000);
-    return () => clearTimeout(id);
-  }, [wait]);
-
-  const requestCode = async (e?: FormEvent) => {
-    e?.preventDefault();
-    setFormError(null);
-    const normalized = normalizePhone(sent?.phone ?? phone);
-    if (!normalized) {
-      setErrors({ phone: t("auth.err_phone") });
-      return;
-    }
-    setBusy(true);
+  const send = async (number: string) => {
     try {
-      const res = await api.post<Sent>("/auth/password-reset/request/", { phone: normalized }, false);
-      setSent(res);
-      setWait(res.resendIn || 60);
-      if (sent) toast.success(t("auth.code_sent"));
+      const r = await api.post<{ phone: string; resendIn: number }>("/auth/password-reset/request/", { phone: number }, false);
+      setSent({ phone: r.phone, until: Date.now() + (r.resendIn || 60) * 1000 });
+      setErrors({});
+      setCode("");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 503) setFormError(t("auth.sms_off"));
-      else setFormError(err instanceof ApiError ? err.message : t("auth.err_generic"));
-    } finally {
-      setBusy(false);
+      setErrors({ form: authError(err, L) });
     }
   };
 
-  const reset = async (e: FormEvent) => {
+  const submitPhone = async (e: FormEvent) => {
     e.preventDefault();
-    if (!sent) return;
-    const errs: Record<string, string> = {};
-    if (code.length !== 6) errs.code = t("auth.err_required");
-    if (password.length < 8) errs.password = t("auth.err_short");
-    if (password !== passwordConfirm) errs.passwordConfirm = t("auth.err_match");
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    const number = normalizePhone(phone);
+    if (!number) return setErrors({ phone: L("Weka namba sahihi, mfano 0712 345 678.", "Enter a valid number, e.g. 0712 345 678.") });
     setBusy(true);
-    setFormError(null);
+    await send(number);
+    setBusy(false);
+  };
+
+  const submitCode = async (value: string) => {
+    if (!sent || busy || value.length !== 6) return;
+    setBusy(true);
+    setErrors({});
     try {
-      const res = await api.post<AuthPayload>(
-        "/auth/password-reset/confirm/",
-        { phone: sent.phone, code, password, passwordConfirm },
-        false,
-      );
-      const user = acceptAuth(res);
-      toast.success(t("auth.reset_done"));
-      navigate(user.isStaff ? "/admin" : "/", { replace: true });
+      const { ticket } = await api.post<{ ticket: string }>("/auth/password-reset/verify/", { phone: sent.phone, code: value }, false);
+      setSent({ ...sent, ticket });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setErrors({ password: err.field("password"), passwordConfirm: err.field("passwordConfirm") });
-        if (!err.field("password") && !err.field("passwordConfirm")) setFormError(err.message);
-      } else setFormError(t("auth.err_generic"));
+      setCode("");
+      setErrors({ code: authError(err, L, L(...WRONG_CODE)) });
     } finally {
       setBusy(false);
     }
   };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!sent?.ticket || busy) return;
+    const found: Record<string, string> = {};
+    if (password.length < 8) found.password = L("Weka herufi 8 au zaidi.", "Use 8 characters or more.");
+    else if (again !== password) found.again = L("Manenosiri hayafanani.", "The passwords do not match.");
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setBusy(true);
+    try {
+      acceptAuth(await api.post<AuthPayload>("/auth/password-reset/confirm/", { ticket: sent.ticket, password, passwordConfirm: again }, false));
+      toast.success(L("Nenosiri jipya limehifadhiwa.", "Your new password is saved."));
+      navigate("/", { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError && err.data?.code === "start_again") {
+        setSent(null);
+        setPassword(""); setAgain("");
+        setErrors({ form: L("Muda umeisha. Anza tena na namba yako.", "Time ran out. Start again with your number.") });
+      } else setErrors(err instanceof ApiError && err.field("password") ? { password: L(...EASY_PASSWORD) } : { form: authError(err, L) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (step === 1)
+    return (
+      <AuthShell step={1} title={L("Umesahau nenosiri?", "Forgot your password?")} onBack={() => navigate("/ingia")} subtitle={L("Weka namba yako, tutakutumia msimbo kwa SMS.", "Enter your number and we will send you a code by SMS.")}
+        footer={<Link to="/ingia">{L("Rudi kuingia", "Back to log in")}</Link>}>
+        <form onSubmit={submitPhone} noValidate className="flex flex-col gap-4">
+          <FormError message={errors.form} />
+          <PhoneInput autoFocus value={phone} onChange={(e) => { setPhone(e.target.value); setErrors({}); }} error={errors.phone} />
+          <Button type="submit" busy={busy}>{L("Tuma msimbo", "Send code")}</Button>
+        </form>
+      </AuthShell>
+    );
+
+  if (step === 2)
+    return (
+      <AuthShell step={2} title={L("Weka msimbo", "Enter the code")} onBack={() => setSent(null)}
+        subtitle={<>{L("Kama namba hii ina akaunti, msimbo umetumwa kwenda", "If this number has an account, a code was sent to")} <b className="whitespace-nowrap text-ink">{localPhone(sent!.phone)}</b></>}>
+        <form onSubmit={(e) => { e.preventDefault(); void submitCode(code); }} className="flex flex-col gap-4">
+          <FormError message={errors.form} />
+          <CodeInput value={code} onChange={(v) => { setCode(v); if (v) setErrors({}); }} onComplete={submitCode} error={!!errors.code} />
+          {errors.code && <p role="alert" className="text-[13px] font-semibold text-alert">{errors.code}</p>}
+          <Button type="submit" busy={busy} disabled={code.length !== 6}>{L("Thibitisha", "Confirm")}</Button>
+          <Resend until={sent!.until} onResend={async () => { await send(sent!.phone); toast.success(L("Msimbo mpya umetumwa.", "A new code was sent.")); }} />
+        </form>
+      </AuthShell>
+    );
 
   return (
-    <AuthShell
-      title={t("auth.forgot_title")}
-      subtitle={sent ? <>{t("auth.verify_sub")} <b className="text-foreground">{sent.phoneMasked}</b></> : t("auth.forgot_sub")}
-      footer={
-        <Link to="/ingia" className="font-semibold text-emerald hover:underline">
-          {t("auth.login_link")}
-        </Link>
-      }
-    >
-      {!sent ? (
-        <form onSubmit={requestCode} noValidate className="space-y-4">
-          <FormError message={formError} />
-          <AuthField
-            label={t("auth.phone")}
-            name="phone"
-            type="tel"
-            inputMode="tel"
-            placeholder="0712 345 678"
-            value={phone}
-            onChange={(e) => {
-              setPhone(e.target.value);
-              setErrors({});
-            }}
-            error={errors.phone}
-          />
-          <button type="submit" disabled={busy} className="btn-lime w-full text-base">
-            {busy && <Loader2 className="h-5 w-5 animate-spin" />}
-            {t("auth.send_code")}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={reset} noValidate className="space-y-5">
-          <FormError message={formError} />
-          <div className="space-y-2">
-            <p className="text-sm font-semibold">{t("auth.code")}</p>
-            <CodeInput value={code} onChange={setCode} />
-            {errors.code && <p className="text-center text-sm font-medium text-destructive">{errors.code}</p>}
-          </div>
-          <PasswordField label={t("auth.new_password")} name="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint={t("auth.password_hint")} />
-          <PasswordField label={t("auth.password_confirm")} name="passwordConfirm" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} error={errors.passwordConfirm} />
-          <button type="submit" disabled={busy} className="btn-lime w-full text-base">
-            {busy && <Loader2 className="h-5 w-5 animate-spin" />}
-            {t("auth.reset_btn")}
-          </button>
-          <p className="text-center text-sm text-muted-foreground">
-            {wait > 0 ? `${t("auth.resend_in")} ${wait}` : (
-              <button type="button" onClick={() => requestCode()} className="font-semibold text-emerald hover:underline">
-                {t("auth.resend")}
-              </button>
-            )}
-          </p>
-        </form>
-      )}
+    <AuthShell step={3} title={L("Nenosiri jipya", "New password")} onBack={() => setSent(null)} subtitle={L("Liandike mara mbili ili tuhakikishe.", "Type it twice so we know it is right.")}>
+      <form onSubmit={save} noValidate className="flex flex-col gap-4">
+        <FormError message={errors.form} />
+        <input type="text" name="username" autoComplete="username" value={sent!.phone} readOnly hidden />
+        <PasswordField autoFocus label={L("Nenosiri jipya", "New password")} name="password" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setErrors({}); }} error={errors.password} hint={L("Herufi 8 au zaidi.", "8 characters or more.")} />
+        <PasswordField label={L("Andika tena", "Type it again")} name="again" autoComplete="new-password" value={again} onChange={(e) => { setAgain(e.target.value); setErrors({}); }} error={errors.again} />
+        <Button type="submit" busy={busy} className="mt-2">{L("Hifadhi na uendelee", "Save and continue")}</Button>
+      </form>
     </AuthShell>
   );
 };

@@ -8,48 +8,63 @@ import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import { AppShell, GuestOnly, RequireStaff } from "@/components/RouteGuards";
-import InstallPrompt from "@/components/shared/InstallPrompt";
+import Prompts from "@/app/Prompts";
 
-import Signup from "@/pages/auth/Signup";
 import Login from "@/pages/auth/Login";
-import VerifyPhone from "@/pages/auth/VerifyPhone";
-import ForgotPassword from "@/pages/auth/ForgotPassword";
 
 import Nyumbani from "@/pages/Nyumbani";
 import Huduma from "@/pages/Huduma";
-import ServiceDetails from "@/pages/ServiceDetails";
-import ServiceRequest from "@/pages/ServiceRequest";
-import Consultation from "@/pages/Consultation";
-import Mshauri from "@/pages/Mshauri";
-import Experts from "@/pages/Experts";
+import AdminShell from "@/layouts/AppLayout";
 import Post from "@/pages/Post";
-import CreatePost from "@/pages/CreatePost";
 import Jifunze from "@/pages/Jifunze";
-import LearningDetails from "@/pages/LearningDetails";
-import Mikopo from "@/pages/Mikopo";
-import Wasifu from "@/pages/Wasifu";
-import Watu from "@/pages/Watu";
-import Mipangilio from "@/pages/Mipangilio";
 import Notifications from "@/pages/Notifications";
-import Search from "@/pages/Search";
-import Bidhaa from "@/pages/Bidhaa";
-import Kikapu from "@/pages/Kikapu";
-import OmbaOda from "@/pages/OmbaOda";
 import Oda from "@/pages/Oda";
-import Lipia from "@/pages/Lipia";
-import Vikundi from "@/pages/Vikundi";
-import GroupDetail from "@/pages/GroupDetail";
-import Msaada from "@/pages/Msaada";
-import TicketDetail from "@/pages/TicketDetail";
 import NotFound from "@/pages/NotFound";
 
-const AdminLayout = lazy(() => import("@/admin/AdminLayout"));
-const AdminOverview = lazy(() => import("@/admin/pages/Overview"));
+
+const Agiza = lazy(() => import("@/pages/Agiza"));
+const Mshauri = lazy(() => import("@/pages/Mshauri"));
+const Experts = lazy(() => import("@/pages/Experts"));
+const Consultation = lazy(() => import("@/pages/Consultation"));
+const CreatePost = lazy(() => import("@/pages/CreatePost"));
+const LearningDetails = lazy(() => import("@/pages/LearningDetails"));
+const Mikopo = lazy(() => import("@/pages/Mikopo"));
+const Wasifu = lazy(() => import("@/pages/Wasifu"));
+const Watu = lazy(() => import("@/pages/Watu"));
+const Mipangilio = lazy(() => import("@/pages/Mipangilio"));
+const Search = lazy(() => import("@/pages/Search"));
+const Bidhaa = lazy(() => import("@/pages/Bidhaa"));
+const Kikapu = lazy(() => import("@/pages/Kikapu"));
+const OmbaOda = lazy(() => import("@/pages/OmbaOda"));
+const DukaOda = lazy(() => import("@/pages/DukaOda"));
+const Lipia = lazy(() => import("@/pages/Lipia"));
+const Vikundi = lazy(() => import("@/pages/Vikundi"));
+const GroupDetail = lazy(() => import("@/pages/GroupDetail"));
+const Msaada = lazy(() => import("@/pages/Msaada"));
+const TicketDetail = lazy(() => import("@/pages/TicketDetail"));
+const Ripoti = lazy(() => import("@/pages/Ripoti"));
+const Order = lazy(() => import("@/pages/Order"));
+const Signup = lazy(() => import("@/pages/auth/Signup"));
+const VerifyPhone = lazy(() => import("@/pages/auth/VerifyPhone"));
+const ForgotPassword = lazy(() => import("@/pages/auth/ForgotPassword"));
+const Kampeni = lazy(() => import("@/pages/Kampeni"));
+const Shamba = lazy(() => import("@/pages/Shamba"));
+const FarmSetup = lazy(() => import("@/pages/Shamba").then((m) => ({ default: m.FarmSetup })));
+const Manage = lazy(() => import("@/admin/Manage"));
+const OldPage = lazy(() => import("@/admin/Back"));
+const FieldOrders = lazy(() => import("@/admin/FieldOrders").then((m) => ({ default: m.FieldOrders })));
+const FieldOrder = lazy(() => import("@/admin/FieldOrders").then((m) => ({ default: m.FieldOrder })));
+const Rules = lazy(() => import("@/admin/Rules"));
+const AdminProductsList = lazy(() => import("@/admin/Products"));
+const Website = lazy(() => import("@/admin/Website"));
+const Campaigns = lazy(() => import("@/admin/Campaigns"));
+const Team = lazy(() => import("@/admin/Team"));
+const Reports = lazy(() => import("@/admin/Reports"));
+const ArticleEditor = lazy(() => import("@/admin/ArticleEditor"));
 const AdminUsers = lazy(() => import("@/admin/pages/Users"));
 const AdminOrders = lazy(() => import("@/admin/pages/Orders"));
-const AdminPayments = lazy(() => import("@/admin/pages/Payments"));
+const AdminPayments = lazy(() => import("@/admin/Payments"));
 const AdminProducts = lazy(() => import("@/admin/pages/Products"));
-const AdminServices = lazy(() => import("@/admin/pages/Services"));
 const AdminConsultations = lazy(() => import("@/admin/pages/Consultations"));
 const AdminContent = lazy(() => import("@/admin/pages/Content"));
 const AdminSupport = lazy(() => import("@/admin/pages/Support"));
@@ -68,8 +83,8 @@ const App = () => (
           <TooltipProvider>
             <Toaster />
             <Sonner position="top-center" />
-            <InstallPrompt />
             <BrowserRouter>
+              <Prompts />
               <Suspense fallback={null}>
                 <Routes>
                   <Route path="/jisajili" element={<GuestOnly><Signup /></GuestOnly>} />
@@ -78,26 +93,44 @@ const App = () => (
                   <Route path="/sahau-nenosiri" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
 
                   <Route path="/admin" element={<RequireStaff />}>
-                    <Route element={<AdminLayout />}>
-                      <Route index element={<AdminOverview />} />
-                      <Route path="users" element={<AdminUsers />} />
-                      <Route path="orders" element={<AdminOrders />} />
-                      <Route path="payments" element={<AdminPayments />} />
-                      <Route path="products" element={<AdminProducts />} />
-                      <Route path="services" element={<AdminServices />} />
-                      <Route path="consultations" element={<AdminConsultations />} />
-                      <Route path="content" element={<AdminContent />} />
-                      <Route path="support" element={<AdminSupport />} />
-                      <Route path="sms" element={<AdminSms />} />
-                      <Route path="integrations" element={<AdminIntegrations />} />
+                    <Route element={<AdminShell />}>
+                      <Route index element={<Manage />} />
+                      <Route path="oda" element={<FieldOrders />} />
+                      <Route path="oda/:pk" element={<FieldOrder />} />
+                      <Route path="malipo" element={<AdminPayments />} />
+                      <Route path="maswali" element={<OldPage />}><Route index element={<AdminConsultations />} /></Route>
+                      <Route path="tovuti" element={<Website />} />
+                      <Route path="kampeni" element={<Campaigns />} />
+                      <Route path="dawa" element={<AdminProductsList />} />
+                      <Route path="bei" element={<Rules />} />
+                      <Route path="ripoti" element={<Reports />} />
+                      <Route path="timu" element={<Team />} />
+                      <Route path="makala/mpya" element={<ArticleEditor />} />
+                      <Route path="makala/:id" element={<ArticleEditor />} />
+                      <Route element={<OldPage />}>
+                        <Route path="users" element={<AdminUsers />} />
+                        <Route path="orders" element={<AdminOrders />} />
+                        <Route path="products" element={<AdminProducts />} />
+                        <Route path="consultations" element={<AdminConsultations />} />
+                        <Route path="content" element={<AdminContent />} />
+                        <Route path="support" element={<AdminSupport />} />
+                        <Route path="sms" element={<AdminSms />} />
+                        <Route path="integrations" element={<AdminIntegrations />} />
+                      </Route>
                     </Route>
                   </Route>
 
                   <Route element={<AppShell />}>
                     <Route path="/" element={<Nyumbani />} />
                     <Route path="/huduma" element={<Huduma />} />
-                    <Route path="/huduma/:id" element={<ServiceDetails />} />
-                    <Route path="/huduma/:id/ombi" element={<ServiceRequest />} />
+                    <Route path="/huduma/:id" element={<Agiza />} />
+                    <Route path="/kampeni/:id" element={<Kampeni />} />
+                    <Route path="/shamba" element={<Shamba />} />
+                    <Route path="/shamba/ongeza" element={<FarmSetup />} />
+                    <Route path="/shamba/:id/hariri" element={<FarmSetup />} />
+                    <Route path="/shamba/ripoti/:id" element={<Ripoti />} />
+                    <Route path="/oda/:pk" element={<Order />} />
+                    <Route path="/bidhaa/oda" element={<DukaOda />} />
                     <Route path="/ushauri" element={<Consultation />} />
                     <Route path="/mshauri" element={<Mshauri />} />
                     <Route path="/wataalamu" element={<Experts />} />

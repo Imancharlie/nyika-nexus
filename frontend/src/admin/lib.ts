@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, ApiError } from "@/lib/api";
+import { tr } from "./sw";
 
 export type Paginated<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 
@@ -30,9 +31,9 @@ export const useAdminMutation = <TVars, TResult = unknown>(
     mutationFn: fn,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin"] });
-      if (success) toast.success(success);
+      if (success) toast.success(tr(success));
     },
-    onError: (err) => toast.error(err instanceof ApiError ? err.message : "Something went wrong"),
+    onError: (err) => toast.error(err instanceof ApiError ? err.message : tr("Something went wrong")),
   });
 };
 

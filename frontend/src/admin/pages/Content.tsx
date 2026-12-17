@@ -1,3 +1,4 @@
+import { Face } from "@/app/kit";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { EyeOff, Eye, Pencil, Plus, Trash2 } from "lucide-react";
@@ -7,6 +8,7 @@ import { adminApi, fmtDate, linesToList, listToLines, useAdminList, useAdminMuta
 import { Btn, Field, inputClass, PageTitle, Pill, SearchBox, Table, Td } from "../ui";
 import { cn } from "@/lib/utils";
 import type { Expert, Group, LearningArticle, LearningCategory, Loan } from "@/types";
+import { tr } from "../sw";
 
 const Editor = ({ title, open, onClose, children }: { title: string; open: boolean; onClose: () => void; children: ReactNode }) => (
   <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -18,86 +20,6 @@ const Editor = ({ title, open, onClose, children }: { title: string; open: boole
 );
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70);
-
-// ---------- articles ----------
-const sectionsToText = (sections: { title: string; body: string }[]) => sections.map((s) => `## ${s.title}\n${s.body}`).join("\n\n");
-const textToSections = (text: string) =>
-  text.split(/^## /m).map((chunk) => chunk.trim()).filter(Boolean).map((chunk) => {
-    const [title, ...rest] = chunk.split("\n");
-    return { title: title.trim(), body: rest.join("\n").trim() };
-  });
-
-type ArticleDraft = { isNew: boolean; id: string; title: string; categoryId: string; description: string; readTime: number; imageUrl: string; author: string; sections: string; actions: string; expertTip: string };
-
-const ArticleForm = ({ draft, categories, onDone }: { draft: ArticleDraft; categories: LearningCategory[]; onDone: () => void }) => {
-  const [f, setF] = useState(draft);
-  const save = useAdminMutation(async (d: ArticleDraft) => {
-    const body = {
-      id: d.id || slugify(d.title), title: d.title, categoryId: d.categoryId, description: d.description, readTime: Number(d.readTime),
-      imageUrl: d.imageUrl, author: d.author, sections: textToSections(d.sections), actions: linesToList(d.actions), expertTip: d.expertTip,
-    };
-    return d.isNew ? adminApi.post("/admin/articles/", body) : adminApi.patch(`/admin/articles/${d.id}/`, body);
-  }, draft.isNew ? "Article published — farmers were notified" : "Article saved");
-  const set = (k: keyof ArticleDraft) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const submit = async (e: FormEvent) => { e.preventDefault(); await save.mutateAsync(f); onDone(); };
-  return (
-    <form onSubmit={submit} className="space-y-3">
-      <Field label="Title"><input required className={inputClass} value={f.title} onChange={set("title")} /></Field>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Category">
-          <select className={inputClass} value={f.categoryId} onChange={set("categoryId")}>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.name}</option>)}
-          </select>
-        </Field>
-        <Field label="Author"><input required className={inputClass} value={f.author} onChange={set("author")} /></Field>
-        <Field label="Read time (min)"><input type="number" min={1} className={inputClass} value={f.readTime} onChange={set("readTime")} /></Field>
-      </div>
-      <Field label="Short description"><textarea required rows={2} className={inputClass} value={f.description} onChange={set("description")} /></Field>
-      <Field label="Image link"><input className={inputClass} value={f.imageUrl} onChange={set("imageUrl")} placeholder="https://…" /></Field>
-      <Field label="Sections" hint='Start each section with "## Section title" on its own line, then the text.'>
-        <textarea rows={10} className={cn(inputClass, "font-mono text-xs")} value={f.sections} onChange={set("sections")} placeholder={"## Utangulizi\nMaelezo...\n\n## Hatua ya kwanza\nMaelezo..."} />
-      </Field>
-      <Field label="Action steps" hint="One per line"><textarea rows={4} className={inputClass} value={f.actions} onChange={set("actions")} /></Field>
-      <Field label="Expert tip"><textarea rows={2} className={inputClass} value={f.expertTip} onChange={set("expertTip")} /></Field>
-      <Btn type="submit" disabled={save.isPending} className="w-full">{f.isNew ? "Publish article" : "Save article"}</Btn>
-    </form>
-  );
-};
-
-const ArticlesTab = () => {
-  const { data, isLoading } = useAdminList<LearningArticle>("/admin/articles/");
-  const { data: cats } = useAdminList<LearningCategory>("/admin/categories/");
-  const [editing, setEditing] = useState<ArticleDraft | null>(null);
-  const remove = useAdminMutation((id: string) => adminApi.delete(`/admin/articles/${id}/`), "Article deleted");
-  const categories = cats?.results ?? [];
-  const blank = (): ArticleDraft => ({ isNew: true, id: "", title: "", categoryId: categories[0]?.id ?? "", description: "", readTime: 5, imageUrl: "", author: "", sections: "", actions: "", expertTip: "" });
-  return (
-    <>
-      <div className="mb-4 flex justify-end"><Btn onClick={() => setEditing(blank())}><Plus className="h-4 w-4" /> New article</Btn></div>
-      <Table head={["Article", "Category", "Author", ""]} loading={isLoading} empty={!data?.results.length}>
-        {data?.results.map((a) => (
-          <tr key={a.id} className="cursor-pointer hover:bg-chip/30">
-            <Td><p className="font-semibold">{a.title}</p><p className="line-clamp-1 text-xs text-muted-foreground">{a.description}</p></Td>
-            <Td>{categories.find((c) => c.id === a.categoryId)?.name ?? a.categoryId}</Td>
-            <Td>{a.author}</Td>
-            <Td className="row-actions">
-              <div className="flex gap-1">
-                <Btn view variant="ghost" onClick={() => setEditing({ isNew: false, id: a.id, title: a.title, categoryId: a.categoryId, description: a.description, readTime: a.readTime, imageUrl: a.image ?? "", author: a.author, sections: sectionsToText(a.sections), actions: listToLines(a.actions), expertTip: a.expertTip ?? "" })}><Pencil className="h-4 w-4" /></Btn>
-                <Btn variant="ghost" onClick={() => confirm(`Delete "${a.title}"?`) && remove.mutate(a.id)}><Trash2 className="h-4 w-4" /></Btn>
-              </div>
-            </Td>
-          </tr>
-        ))}
-      </Table>
-      <Editor title={editing?.isNew ? "New article" : "Edit article"} open={!!editing} onClose={() => setEditing(null)}>
-        {editing && <ArticleForm draft={editing} categories={categories} onDone={() => setEditing(null)} />}
-        {editing && !editing.isNew && (
-          <Btn variant="danger" className="mt-3" onClick={() => { if (!confirm(`Delete "${editing.title}"?`)) return; remove.mutate(editing.id); setEditing(null); }}>Delete article</Btn>
-        )}
-      </Editor>
-    </>
-  );
-};
 
 // ---------- experts ----------
 type ExpertDraft = Omit<Expert, "specialties" | "avatar"> & { specialties: string; isNew: boolean };
@@ -135,12 +57,12 @@ const ExpertsTab = () => {
   return (
     <>
       <div className="mb-4 flex justify-end">
-        <Btn onClick={() => setEditing({ isNew: true, id: "", name: "", title: "", specialties: "", experience: "", location: "", availability: "", phone: "", bio: "" })}><Plus className="h-4 w-4" /> New expert</Btn>
+        <Btn onClick={() => setEditing({ isNew: true, id: "", name: "", title: "", specialties: "", experience: "", location: "", availability: "", phone: "", bio: "" })}><Plus className="h-4 w-4" /> {tr("New expert")}</Btn>
       </div>
       <Table head={["Expert", "Location", "Phone", ""]} loading={isLoading} empty={!data?.results.length}>
         {data?.results.map((x) => (
           <tr key={x.id} className="cursor-pointer hover:bg-chip/30">
-            <Td><div className="flex items-center gap-3"><img src={x.avatar} alt="" className="h-9 w-9 rounded-full bg-chip" /><div><p className="font-semibold">{x.name}</p><p className="text-xs text-muted-foreground">{x.title}</p></div></div></Td>
+            <Td><div className="flex items-center gap-3"><Face src={x.avatar} name={x.name} className="h-10 w-10 bg-inset text-[13px]" /><div><p className="font-semibold">{x.name}</p><p className="text-xs text-muted-foreground">{x.title}</p></div></div></Td>
             <Td>{x.location}</Td>
             <Td>{x.phone}</Td>
             <Td className="row-actions">
@@ -152,7 +74,7 @@ const ExpertsTab = () => {
           </tr>
         ))}
       </Table>
-      <Editor title={editing?.isNew ? "New expert" : "Edit expert"} open={!!editing} onClose={() => setEditing(null)}>
+      <Editor title={editing?.isNew ? tr("New expert") : tr("Edit expert")} open={!!editing} onClose={() => setEditing(null)}>
         {editing && <ExpertForm draft={editing} onDone={() => setEditing(null)} />}
         {editing && !editing.isNew && (
           <Btn variant="danger" className="mt-3" onClick={() => { if (!confirm(`Remove ${editing.name}?`)) return; remove.mutate(editing.id); setEditing(null); }}>Remove expert</Btn>
@@ -199,7 +121,7 @@ const LoansTab = () => {
   return (
     <>
       <div className="mb-4 flex justify-end">
-        <Btn onClick={() => setEditing({ isNew: true, id: "", institution: "", loanType: "", amount: "", requirements: "", repayment: "", howToApply: "", cta: "omba" })}><Plus className="h-4 w-4" /> New loan</Btn>
+        <Btn onClick={() => setEditing({ isNew: true, id: "", institution: "", loanType: "", amount: "", requirements: "", repayment: "", howToApply: "", cta: "omba" })}><Plus className="h-4 w-4" /> {tr("New loan")}</Btn>
       </div>
       <Table head={["Institution", "Type", "Amount", ""]} loading={isLoading} empty={!data?.results.length}>
         {data?.results.map((l) => (
@@ -216,7 +138,7 @@ const LoansTab = () => {
           </tr>
         ))}
       </Table>
-      <Editor title={editing?.isNew ? "New loan" : "Edit loan"} open={!!editing} onClose={() => setEditing(null)}>
+      <Editor title={editing?.isNew ? tr("New loan") : tr("Edit loan")} open={!!editing} onClose={() => setEditing(null)}>
         {editing && <LoanForm draft={editing} onDone={() => setEditing(null)} />}
         {editing && !editing.isNew && (
           <Btn variant="danger" className="mt-3" onClick={() => { if (!confirm(`Remove ${editing.institution}?`)) return; remove.mutate(editing.id); setEditing(null); }}>Remove loan</Btn>
@@ -241,7 +163,7 @@ const GroupsTab = () => {
           <Td>{g.region || "—"}</Td>
           <Td className="tabular-nums">{g.membersCount}</Td>
           <Td><Switch checked={g.active} onCheckedChange={(v) => update.mutate({ id: g.id, active: v })} /></Td>
-          <Td className="row-actions"><Btn view variant="ghost" onClick={() => setOpen(g)}>View</Btn></Td>
+          <Td className="row-actions"><Btn view variant="ghost" onClick={() => setOpen(g)}>{tr("View")}</Btn></Td>
         </tr>
       ))}
     </Table>
@@ -284,7 +206,7 @@ const PostsTab = () => {
             <Td className="whitespace-nowrap text-muted-foreground">❤ {p.likes} · 💬 {p.commentsCount}</Td>
             <Td className="whitespace-nowrap text-muted-foreground">{fmtDate(p.createdAt)}</Td>
             <Td className="row-actions">
-              <Btn view variant="ghost" onClick={() => setOpen(p)}>View</Btn>
+              <Btn view variant="ghost" onClick={() => setOpen(p)}>{tr("View")}</Btn>
             </Td>
           </tr>
         ))}
@@ -297,8 +219,8 @@ const PostsTab = () => {
               <p className="whitespace-pre-line">{open.text}</p>
               <p className="text-muted-foreground">{open.likes} likes · {open.commentsCount} comments{open.groupName ? ` · ${open.groupName}` : ""}</p>
               <div className="flex flex-wrap gap-2">
-                <Btn variant="outline" onClick={() => { update.mutate({ id: open.id, hidden: !open.hidden }); setOpen(null); }}>{open.hidden ? "Show post" : "Hide post"}</Btn>
-                <Btn variant="danger" onClick={() => { if (!confirm("Delete this post?")) return; remove.mutate(open.id); setOpen(null); }}>Delete</Btn>
+                <Btn variant="outline" onClick={() => { update.mutate({ id: open.id, hidden: !open.hidden }); setOpen(null); }}>{open.hidden ? tr("Show post") : tr("Hide post")}</Btn>
+                <Btn variant="danger" onClick={() => { if (!confirm("Delete this post?")) return; remove.mutate(open.id); setOpen(null); }}>{tr("Delete")}</Btn>
               </div>
             </div>
           )}
@@ -309,7 +231,6 @@ const PostsTab = () => {
 };
 
 const TABS = [
-  { id: "articles", label: "Learning articles", el: <ArticlesTab /> },
   { id: "experts", label: "Experts", el: <ExpertsTab /> },
   { id: "loans", label: "Loans", el: <LoansTab /> },
   { id: "groups", label: "Groups", el: <GroupsTab /> },
@@ -321,12 +242,12 @@ const Content = () => {
   const tab = TABS.find((t) => t.id === params.get("tab")) ?? TABS[0];
   return (
     <div>
-      <PageTitle title="Content" subtitle="Everything farmers read in the app." />
+      <PageTitle title={tr("Content")} />
       <div className="no-scrollbar mb-5 flex gap-1 overflow-x-auto rounded-full border bg-card p-1">
         {TABS.map((t) => (
           <button key={t.id} type="button" onClick={() => setParams({ tab: t.id })}
             className={cn("shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold", tab.id === t.id ? "bg-forest text-white" : "text-muted-foreground")}>
-            {t.label}
+            {tr(t.label)}
           </button>
         ))}
       </div>

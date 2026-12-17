@@ -7,7 +7,7 @@ const BrandLoader = ({ size = "md", className }: { size?: "sm" | "md"; className
     aria-label="AGRIMIKA"
   >
     <span
-      className="absolute inset-0 animate-spin rounded-full border-2 border-[#0b7a43]/15 border-t-[#0b7a43]"
+      className="absolute inset-0 animate-spin rounded-full border-2 border-[#1c7442]/15 border-t-[#1c7442]"
       aria-hidden="true"
     />
     <img src="/brand/mark-color.png" alt="" className={size === "sm" ? "h-6 w-auto" : "h-10 w-auto"} />

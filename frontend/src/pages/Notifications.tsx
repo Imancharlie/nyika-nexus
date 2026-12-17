@@ -13,9 +13,8 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import PageHeader from "@/components/PageHeader";
+import { Back } from "@/app/kit";
 import QueryState from "@/components/QueryState";
-import { Button } from "@/components/ui/button";
 import { cn, timeAgo } from "@/lib/utils";
 import { useLanguage } from "@/i18n/LanguageContext";
 import type { AppNotification, NotificationType } from "@/types";
@@ -47,60 +46,29 @@ const Notifications = () => {
   };
 
   return (
-    <div className="space-y-4 animate-fade-in">
-      <PageHeader
-        title={t("notif.title")}
-        action={
-          unreadCount > 0 ? (
-            <Button variant="ghost" size="sm" onClick={() => markRead.mutate("all")} className="text-primary">
-              <CheckCheck className="mr-1.5 h-4 w-4" /> {t("notif.read_all")}
-            </Button>
-          ) : null
-        }
-      />
-
-      <QueryState
-        isLoading={isLoading}
-        isError={isError}
-        onRetry={refetch}
-        empty={!notifications.length}
-        emptyText={t("notif.none")}
-      >
-        <div className="space-y-2">
+    <>
+      <Back title={t("notif.title")} action={unreadCount > 0 ? <button type="button" onClick={() => markRead.mutate("all")} className="flex min-h-11 items-center gap-1.5 text-sm font-bold text-brand"><CheckCheck className="h-4 w-4" /> {t("notif.read_all")}</button> : undefined} />
+      <QueryState isLoading={isLoading} isError={isError} onRetry={refetch} empty={!notifications.length} emptyText={t("notif.none")}>
+        <ul className="flex flex-col gap-2">
           {notifications.map((item) => {
             const Icon = icons[item.type] ?? Megaphone;
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => open(item)}
-                className={cn(
-                  "flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition-colors",
-                  item.read ? "border-border/70 bg-card" : "border-primary/30 bg-primary/5",
-                )}
-              >
-                <span
-                  className={cn(
-                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-                    item.read ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground",
-                  )}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold leading-tight">{item.title}</p>
-                    {!item.read && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" />}
-                  </div>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{item.body}</p>
-                  <p className="mt-1 text-xs text-muted-foreground/70">{timeAgo(item.createdAt, lang)}</p>
-                </div>
-              </button>
+              <li key={item.id}>
+                <button type="button" onClick={() => open(item)} className={cn("flex w-full items-start gap-3 rounded-[18px] p-4 text-left", item.read ? "bg-card/60" : "bg-card")}>
+                  <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", item.read ? "bg-inset text-muted-foreground" : "bg-brand-tint text-brand")}><Icon className="h-5 w-5" strokeWidth={1.7} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block text-[15px] leading-snug", !item.read && "font-semibold")}>{item.title}</span>
+                    <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">{item.body}</span>
+                    <span className="mt-1 block text-[12px] text-muted-foreground">{timeAgo(item.createdAt, lang)}</span>
+                  </span>
+                  {!item.read && <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-brand" />}
+                </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </QueryState>
-    </div>
+    </>
   );
 };
 

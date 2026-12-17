@@ -171,7 +171,7 @@ const Bidhaa = () => {
       )}
 
       {count > 0 && !dockInView && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-30 min-[901px]:left-[268px]">
+        <div className="pointer-events-none fixed inset-x-0 bottom-20 z-30 lg:bottom-4 lg:left-[264px]">
           <div className="pointer-events-auto mx-auto w-full max-w-[1280px] px-[clamp(18px,3vw,36px)]">
             <Link to="/kikapu" className="btn-lime w-full justify-between px-5 text-base shadow-xl">
               <span className="flex items-center gap-2">

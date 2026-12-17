@@ -11,7 +11,7 @@ type PageHeaderProps = {
 };
 
 const backButtonClass =
-  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card text-foreground transition-colors hover:bg-accent";
+  "flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-card text-foreground transition-colors hover:bg-accent";
 
 const PageHeader = ({ title, backTo, action, className }: PageHeaderProps) => {
   const navigate = useNavigate();
@@ -33,7 +33,7 @@ const PageHeader = ({ title, backTo, action, className }: PageHeaderProps) => {
           <ArrowLeft className="h-5 w-5" />
         </button>
       )}
-      <h1 className="flex-1 text-lg font-bold tracking-tight">{title}</h1>
+      <h1 className="flex-1 text-[19px] font-semibold tracking-tight">{title}</h1>
       {action}
     </div>
   );

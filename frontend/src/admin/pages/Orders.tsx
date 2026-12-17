@@ -5,6 +5,7 @@ import { Btn, inputClass, PageTitle, Pager, Pill, SearchBox, Select, statusTone,
 import { prettyPhone } from "@/lib/api";
 import { cn, formatTZS } from "@/lib/utils";
 import type { Order, OrderRequest } from "@/types";
+import { tr } from "../sw";
 
 type Customer = { customer: { id: number; name: string; phone: string; username: string } };
 
@@ -58,14 +59,14 @@ const OrdersTab = () => {
                 </button>
               </Td>
               <Td className="whitespace-nowrap font-semibold tabular-nums">{formatTZS(o.total)}</Td>
-              <Td><Pill tone={statusTone(o.paymentStatus)}>{o.paymentStatus === "imelipwa" ? "Paid" : o.paymentStatus === "inasubiri" ? "Unpaid" : "Failed"}</Pill></Td>
+              <Td><Pill tone={statusTone(o.paymentStatus)}>{o.paymentStatus === "imelipwa" ? "Paid" : o.paymentStatus === "inasubiri" ? tr("Unpaid") : tr("Failed")}</Pill></Td>
               <Td>
                 <Select value={o.status} onChange={(v) => update.mutate({ id: o.id, status: v })} options={ORDER_STATUSES} />
               </Td>
               <Td className="whitespace-nowrap text-muted-foreground">{fmtDate(o.createdAt)}</Td>
               <Td className="row-actions">
                 {o.paymentStatus !== "imelipwa" && o.status !== "imeghairiwa" && (
-                  <Btn variant="outline" onClick={() => markPaid.mutate(o.id)}>Mark paid</Btn>
+                  <Btn variant="outline" onClick={() => markPaid.mutate(o.id)}>{tr("Mark paid")}</Btn>
                 )}
               </Td>
             </tr>
@@ -80,7 +81,7 @@ const OrdersTab = () => {
                   <p className="mt-2 text-muted-foreground">Deliver to: {o.deliveryLocation}{o.notes && ` · Notes: ${o.notes}`}</p>
                   {o.paymentStatus !== "imelipwa" && o.status !== "imeghairiwa" && (
                     <div className="mt-3">
-                      <Btn variant="outline" onClick={() => markPaid.mutate(o.id)}>Mark paid</Btn>
+                      <Btn variant="outline" onClick={() => markPaid.mutate(o.id)}>{tr("Mark paid")}</Btn>
                     </div>
                   )}
                 </td>
@@ -120,8 +121,8 @@ const RequestRow = ({ r }: { r: OrderRequest & Customer }) => {
       </Td>
       <Td>
         <div className="flex min-w-0 flex-wrap gap-2">
-          <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply to farmer…" className={cn(inputClass, "py-1.5")} />
-          <Btn variant="outline" disabled={reply === r.adminReply} onClick={() => update.mutate({ adminReply: reply })}>Send</Btn>
+          <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder={tr("Reply to farmer…")} className={cn(inputClass, "py-1.5")} />
+          <Btn variant="outline" disabled={reply === r.adminReply} onClick={() => update.mutate({ adminReply: reply })}>{tr("Send")}</Btn>
         </div>
       </Td>
       <Td className="whitespace-nowrap text-muted-foreground">{fmtDate(r.createdAt)}</Td>
@@ -137,7 +138,7 @@ const RequestsTab = () => {
   return (
     <>
       <div className="mb-4 flex flex-wrap gap-2">
-        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Product, phone or location" />
+        <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder={tr("Product, phone or location")} />
         <Select value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: "", label: "All statuses" }, ...REQUEST_STATUSES]} />
       </div>
       <Table head={["Request", "Customer", "Location", "Status", "Reply", "Sent"]} loading={isLoading} empty={!data?.results.length}>
@@ -153,7 +154,7 @@ const Orders = () => {
   const tab = params.get("tab") === "requests" ? "requests" : "orders";
   return (
     <div>
-      <PageTitle title="Orders" subtitle="Shop orders and order requests (Omba oda)." />
+      <PageTitle title={tr("Orders")} />
       <div className="mb-5 inline-flex rounded-full border bg-card p-1">
         {(["orders", "requests"] as const).map((t) => (
           <button
@@ -162,7 +163,7 @@ const Orders = () => {
             onClick={() => setParams(t === "orders" ? {} : { tab: t })}
             className={cn("rounded-full px-4 py-1.5 text-sm font-semibold", tab === t ? "bg-forest text-white" : "text-muted-foreground")}
           >
-            {t === "orders" ? "Orders" : "Order requests"}
+            {t === "orders" ? tr("Orders") : tr("Order requests")}
           </button>
         ))}
       </div>

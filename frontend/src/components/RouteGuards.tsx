@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { lazy, useEffect, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import BrandLoader from "@/components/BrandLoader";
-import DashLayout from "@/layouts/DashLayout";
-import Landing from "@/pages/landing/Landing";
+import AppLayout from "@/layouts/AppLayout";
+
+const Landing = lazy(() => import("@/pages/Landing"));
+
 
 const Splash = () => {
   const [show, setShow] = useState(false);
@@ -12,7 +14,7 @@ const Splash = () => {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f2fbf5]">
+    <div className="flex min-h-screen items-center justify-center bg-[#f1f2f3]">
       {show && <BrandLoader />}
     </div>
   );
@@ -27,14 +29,14 @@ export const AppShell = () => {
     if (location.pathname === "/") return <Landing />;
     return <Navigate to="/ingia" replace state={{ from: location.pathname + location.search }} />;
   }
-  return <DashLayout />;
+  return <AppLayout />;
 };
 
 /** Login/signup pages: already signed-in users go straight to their home. */
 export const GuestOnly = ({ children }: { children: ReactNode }) => {
   const { user, loading } = useAuth();
   if (loading) return <Splash />;
-  if (user) return <Navigate to={user.isStaff ? "/admin" : "/"} replace />;
+  if (user) return <Navigate to={"/"} replace />;
   return <>{children}</>;
 };
 

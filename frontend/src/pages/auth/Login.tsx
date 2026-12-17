@@ -1,90 +1,55 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Button } from "@/app/kit";
 import AuthShell, { AuthField, FormError, PasswordField } from "@/components/auth/AuthShell";
+import { authError } from "@/components/auth/errors";
 import { useAuth, type AuthPayload } from "@/context/AuthContext";
-import { useLanguage } from "@/i18n/LanguageContext";
 import { api, ApiError } from "@/lib/api";
+import { useL } from "@/lib/l";
 
 const Login = () => {
-  const { t } = useLanguage();
+  const { L } = useL();
   const { acceptAuth } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
-  const [identifier, setIdentifier] = useState("");
+  const state = useLocation().state as { from?: string; phone?: string } | null;
+  const from = state?.from;
+  const [identifier, setIdentifier] = useState(state?.phone ?? "");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ identifier?: string; password?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setFormError(null);
-    const errs: typeof errors = {};
-    if (!identifier.trim()) errs.identifier = t("auth.err_required");
-    if (!password) errs.password = t("auth.err_required");
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
+    const found: typeof errors = {};
+    if (!identifier.trim()) found.identifier = L("Weka namba yako ya simu.", "Enter your phone number.");
+    if (!password) found.password = L("Weka nenosiri.", "Enter your password.");
+    setErrors(found);
+    if (Object.keys(found).length || busy) return;
     setBusy(true);
     try {
-      const res = await api.post<AuthPayload>("/auth/login/", { identifier: identifier.trim(), password }, false);
-      const user = acceptAuth(res);
-      navigate(user.isStaff ? "/admin" : from && from !== "/ingia" ? from : "/", { replace: true });
+      acceptAuth(await api.post<AuthPayload>("/auth/login/", { identifier: identifier.trim(), password }, false));
+      navigate(from && from !== "/ingia" ? from : "/", { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && err.data?.code === "phone_unverified") {
-        navigate("/thibitisha", { state: err.data });
-        return;
-      }
-      if (err instanceof ApiError) setFormError(err.status === 0 ? t("auth.err_network") : err.message);
-      else setFormError(t("auth.err_generic"));
+      if (err instanceof ApiError && err.data?.code === "phone_unverified") return navigate("/thibitisha", { state: { ...err.data, from } });
+      setErrors({
+        form: err instanceof ApiError && err.status === 403
+          ? L("Akaunti hii imesimamishwa. Wasiliana nasi.", "This account is suspended. Contact us.")
+          : authError(err, L, L("Namba au nenosiri si sahihi.", "Wrong number or password.")),
+      });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <AuthShell
-      title={t("auth.login_title")}
-      subtitle={t("auth.login_sub")}
-      footer={
-        <>
-          {t("auth.no_account")}{" "}
-          <Link to="/jisajili" className="font-semibold text-emerald hover:underline">
-            {t("auth.signup_link")}
-          </Link>
-        </>
-      }
-    >
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <FormError message={formError} />
-        <AuthField
-          label={t("auth.identifier")}
-          name="identifier"
-          autoComplete="username"
-          autoCapitalize="none"
-          placeholder={t("auth.identifier_ph")}
-          value={identifier}
-          onChange={(e) => setIdentifier(e.target.value)}
-          error={errors.identifier}
-        />
-        <PasswordField
-          label={t("auth.password")}
-          name="password"
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={errors.password}
-        />
-        <div className="flex justify-end">
-          <Link to="/sahau-nenosiri" className="text-sm font-semibold text-emerald hover:underline">
-            {t("auth.forgot")}
-          </Link>
-        </div>
-        <button type="submit" disabled={busy} className="btn-lime w-full text-base">
-          {busy && <Loader2 className="h-5 w-5 animate-spin" />}
-          {t("auth.login_btn")}
-        </button>
+    <AuthShell title={L("Karibu tena", "Welcome back")}
+      footer={<>{L("Huna akaunti?", "No account?")} <Link to="/jisajili" state={{ from }}>{L("Jisajili", "Sign up")}</Link></>}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <FormError message={errors.form} />
+        <AuthField label={L("Namba ya simu", "Phone number")} name="identifier" type="tel" inputMode="tel" autoComplete="username" autoCapitalize="none" placeholder="0712 345 678" value={identifier} onChange={(e) => { setIdentifier(e.target.value); setErrors({}); }} error={errors.identifier} />
+        <PasswordField label={L("Nenosiri", "Password")} name="password" autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setErrors({}); }} error={errors.password} />
+        <Link to="/sahau-nenosiri" state={{ phone: identifier }} className="-my-2 ml-auto flex min-h-11 items-center text-[14px] font-bold text-brand">{L("Umesahau nenosiri?", "Forgot password?")}</Link>
+        <Button type="submit" busy={busy}>{L("Ingia", "Log in")}</Button>
       </form>
     </AuthShell>
   );

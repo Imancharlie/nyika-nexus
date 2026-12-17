@@ -39,14 +39,16 @@ class PaymentSerializer(serializers.ModelSerializer):
     orderCode = serializers.SerializerMethodField()
     createdAt = serializers.DateTimeField(source="created_at", read_only=True)
     paidAt = serializers.DateTimeField(source="paid_at", read_only=True)
+    serviceRequestId = serializers.IntegerField(source="service_request_id", read_only=True)
+    code = serializers.CharField(source="payer_code", read_only=True)
 
     class Meta:
         model = Payment
         fields = ["id", "reference", "orderId", "orderCode", "amount", "phone", "description", "status", "method",
-                  "createdAt", "paidAt"]
+                  "createdAt", "paidAt", "serviceRequestId", "code"]
 
     def get_orderCode(self, obj):
-        return obj.order.code if obj.order_id else None
+        return obj.order.code if obj.order_id else obj.service_request.code if obj.service_request_id else None
 
 
 class OrderSerializer(serializers.ModelSerializer):
@@ -130,7 +132,3 @@ class OrderRequestSerializer(serializers.ModelSerializer):
         if value and value < timezone.localdate():
             raise serializers.ValidationError("Chagua tarehe ya leo au ijayo.")
         return value
-
-
-class PayOrderSerializer(serializers.Serializer):
-    phone = PhoneField(required=False)

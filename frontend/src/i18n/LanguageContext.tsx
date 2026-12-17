@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { landingT, type LandingKey } from "./landing";
 import { strings, type StringKey } from "./strings";
 
 export type Lang = "sw" | "en";
@@ -10,7 +9,6 @@ type LanguageValue = {
   lang: Lang;
   setLang: (lang: Lang) => void;
   t: (key: StringKey) => string;
-  lt: (key: LandingKey) => string;
 };
 
 const LanguageContext = createContext<LanguageValue | null>(null);
@@ -46,7 +44,6 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       lang,
       setLang,
       t: (key) => strings[lang][key] ?? strings.sw[key] ?? key,
-      lt: (key) => landingT[lang][key] ?? landingT.sw[key] ?? key,
     }),
     [lang, setLang],
   );

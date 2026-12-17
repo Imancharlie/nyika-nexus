@@ -31,16 +31,16 @@ const QueryState = ({ isLoading, isError, onRetry, empty, emptyText, children }:
   if (isLoading && !showLoader) return <div className="min-h-8" aria-hidden="true" />;
   if (isLoading)
     return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-[#f2fbf5] py-10 text-sm text-[#3c5a49]">
+      <div className="flex flex-col items-center justify-center gap-3 rounded-3xl bg-[#f1f2f3] py-10 text-sm text-[#565c5f]">
         <BrandLoader size="sm" /> {t("common.loading")}
       </div>
     );
   if (isError)
     return (
-      <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-[#0b7a43]/20 bg-[#f2fbf5] p-8 text-center text-sm text-[#3c5a49]">
+      <div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-[#1c7442]/20 bg-[#f1f2f3] p-8 text-center text-sm text-[#565c5f]">
         {t("common.error")}
         {onRetry && (
-          <button type="button" onClick={onRetry} className="inline-flex items-center gap-1.5 font-semibold text-[#0b7a43]">
+          <button type="button" onClick={onRetry} className="inline-flex items-center gap-1.5 font-semibold text-[#1c7442]">
             <RefreshCw className="h-4 w-4" /> {t("common.retry")}
           </button>
         )}

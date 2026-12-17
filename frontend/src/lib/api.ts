@@ -1,4 +1,5 @@
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, "") || "/api";
+export const API_BASE = BASE;
 const MEDIA_ORIGIN = BASE.startsWith("http") ? new URL(BASE).origin : "";
 
 function withMediaHost(value: unknown): unknown {
@@ -143,11 +144,21 @@ export async function request<T = unknown>(path: string, opts: Options = {}, ret
 }
 
 export const api = {
+  request,
   get: <T>(path: string, params?: Options["params"]) => request<T>(path, { params }),
   post: <T>(path: string, body?: unknown, auth = true) => request<T>(path, { method: "POST", body, auth }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
   delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
+};
+
+/** Private files need the login token, so they are fetched here and not linked to. */
+export const fetchFile = async (path: string): Promise<Blob> => {
+  const load = () => fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${tokens.get()?.access ?? ""}` } });
+  let res = await load();
+  if (res.status === 401 && (await refreshTokens())) res = await load();
+  if (!res.ok) throw new ApiError(res.status, {});
+  return res.blob();
 };
 
 /** DRF returns either a plain list or {results: [...]} when paginated. */

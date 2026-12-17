@@ -3,9 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import ImagePreview from "@/components/ImagePreview";
 import {
   Bell,
-  Bookmark,
   ChevronRight,
-  ClipboardList,
   Heart,
   LifeBuoy,
   ListOrdered,
@@ -13,10 +11,10 @@ import {
   MessageCircle,
   MoreHorizontal,
   PenSquare,
-  Phone,
   Send,
   Settings,
   ShoppingCart,
+  Smartphone,
   Sprout,
   Trash2,
   Users,
@@ -33,11 +31,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import StatusBadge from "@/components/StatusBadge";
-import { cn, formatDate, formatTZS, timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
 import { prettyPhone } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useInstall } from "@/lib/install";
+import { useL } from "@/lib/l";
+import { Card, Row } from "@/app/kit";
+import { OrderCard } from "@/app/orders";
+import { AppleSteps } from "@/app/Prompts";
+import { PhotoEditor } from "@/app/PhotoEditor";
 import type { Post } from "@/types";
 import {
   useConsultations,
@@ -179,11 +182,14 @@ const Wasifu = () => {
   const tab = searchParams.get("tab") ?? "machapisho";
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { t, lang } = useLanguage();
+  const { t } = useLanguage();
   const { data: myPosts = [] } = usePosts({ mine: true });
   const { data: serviceRequests = [] } = useServiceRequests();
   const { data: consultations = [] } = useConsultations();
   const unreadCount = useUnreadCount();
+  const { L } = useL();
+  const { how, install } = useInstall();
+  const [apple, setApple] = useState(false);
   const activeTab = tab === "huduma" || tab === "ushauri" ? tab : "machapisho";
 
   const changeTab = (value: string) => setSearchParams({ tab: value });
@@ -200,22 +206,18 @@ const Wasifu = () => {
 
   return (
     <div className="space-y-5 animate-fade-in">
-      {/* Profile header */}
-      <section className="rounded-3xl border border-border/70 bg-card p-5 text-center">
-        <Avatar className="mx-auto h-20 w-20 border-2 border-primary/30">
-          <AvatarImage src={user.avatar} alt={user.fullName} />
-          <AvatarFallback>{user.fullName.slice(0, 2)}</AvatarFallback>
-        </Avatar>
-        <h1 className="mt-3 text-xl font-bold">{user.fullName}</h1>
-        <p className="text-sm text-muted-foreground">@{user.username}</p>
-        <p className="mt-1 flex items-center justify-center gap-1 text-sm text-muted-foreground">
-          <Phone className="h-3.5 w-3.5" /> {prettyPhone(user.phone)}
-        </p>
-        {user.region && (
-          <Badge variant="outline" className="mt-3 border-primary/40 text-primary">
-            <Sprout className="mr-1 h-3.5 w-3.5" /> {t("prof.region")} {user.region}
-          </Badge>
-        )}
+      <section className="flex flex-col items-center gap-1 pt-1 text-center">
+        <PhotoEditor />
+        <h1 className="mt-3 text-[26px] font-medium tracking-tight">{user.fullName}</h1>
+        <p className="text-[13px] text-muted-foreground">{prettyPhone(user.phone)}{user.region ? `, ${user.region}` : ""}</p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        {!user.isStaff && <Row to="/oda" icon={<ListOrdered strokeWidth={1.7} />} title={L("Oda zangu", "My orders")} />}
+        {!user.isStaff && <Row to="/shamba" icon={<Sprout strokeWidth={1.7} />} title={L("Shamba Langu", "My Farm")} />}
+        <Row to="/mipangilio" icon={<Settings strokeWidth={1.7} />} title={L("Mipangilio", "Settings")} sub={L("Jina, lugha, arifa, nenosiri", "Name, language, notifications, password")} />
+        {how !== "none" && <Row icon={<Smartphone strokeWidth={1.7} />} title={L("Weka Agrimika kwenye simu", "Put Agrimika on your phone")} onClick={() => (how === "button" ? void install() : setApple(!apple))} />}
+        {apple && how === "apple" && <Card><AppleSteps /></Card>}
       </section>
 
       <Tabs value={activeTab} onValueChange={changeTab}>
@@ -256,28 +258,7 @@ const Wasifu = () => {
           {serviceRequests.length === 0 ? (
             <EmptyState text={t("prof.no_services")} />
           ) : (
-            serviceRequests.map((request) => (
-              <article
-                key={request.id}
-                className="rounded-2xl border border-border/70 bg-card p-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-bold">{request.packageName}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {request.id} · {formatDate(request.createdAt, lang)}
-                    </p>
-                  </div>
-                  <StatusBadge status={request.status} />
-                </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                  <span>{t("prof.price")}: {formatTZS(request.price)}</span>
-                  <span>{t("prof.date")}: {formatDate(request.preferredDate, lang)}</span>
-                  <span>{t("prof.farm")}: {request.farmLocation}, {request.location}</span>
-                  <span>{t("prof.size")}: {request.farmSize}</span>
-                </div>
-              </article>
-            ))
+            serviceRequests.map((request) => <OrderCard key={request.pk} o={request} />)
           )}
         </TabsContent>
 
@@ -342,17 +323,10 @@ const Wasifu = () => {
             </Badge>
           )}
         </MenuLink>
-        <MenuLink
-          to="/mipangilio"
-          icon={<Settings className="h-5 w-5" />}
-          label={t("prof.settings")}
-        />
-        <MenuLink to="/oda" icon={<ListOrdered className="h-5 w-5" />} label={t("orders.title")} />
+        <MenuLink to="/bidhaa/oda" icon={<ListOrdered className="h-5 w-5" />} label={L("Oda za dukani", "Shop orders")} />
         <MenuLink to="/lipia" icon={<Wallet className="h-5 w-5" />} label={t("pay.title")} />
         <MenuLink to="/omba-oda" icon={<ShoppingCart className="h-5 w-5" />} label={t("req.title")} />
         <MenuLink to="/vikundi" icon={<Users className="h-5 w-5" />} label={t("groups.title")} />
-        <MenuLink to="/huduma" icon={<ClipboardList className="h-5 w-5" />} label={t("prof.order_service")} />
-        <MenuLink to="/jifunze" icon={<Bookmark className="h-5 w-5" />} label={t("prof.all_learning")} />
         <MenuLink to="/msaada" icon={<LifeBuoy className="h-5 w-5" />} label={t("help.title")} />
       </section>
 

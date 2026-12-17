@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400;500;600;700&display=swap');
+@import '@fontsource-variable/manrope';
 
 @tailwind base;
 @tailwind components;
@@ -6,35 +6,50 @@
 
 @layer base {
   :root {
-    --background: 140 53% 97%;
-    --foreground: 152 74% 9%;
+    --background: 210 8% 95%;
+    --foreground: 140 21% 8%;
 
     --card: 0 0% 100%;
-    --card-foreground: 152 74% 9%;
+    --card-foreground: 140 21% 8%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 152 74% 9%;
+    --popover-foreground: 140 21% 8%;
 
-    --primary: 150 83% 26%;
+    --primary: 146 61% 28%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 211 84% 25%;
+    --secondary: 204 93% 23%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 140 47% 92%;
-    --muted-foreground: 146 20% 29%;
+    --muted: 200 10% 94%;
+    --muted-foreground: 200 5% 35%;
 
-    --accent: 140 47% 92%;
-    --accent-foreground: 152 74% 9%;
+    --accent: 200 10% 94%;
+    --accent-foreground: 140 21% 8%;
 
-    --destructive: 4 74% 49%;
+    --destructive: 17 71% 36%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 142 25% 87%;
-    --input: 142 25% 85%;
-    --ring: 143 58% 48%;
+    --border: 204 8% 88%;
+    --input: 202 4% 50%;
+    --ring: 146 61% 28%;
 
-    --radius: 1.25rem;
+    --radius: 1.125rem;
+
+    /* Brand: green for farmers, the logo's blue for the team (see .is-team). */
+    --brand: 28 116 66;
+    --brand-deep: 18 61 36;
+    --brand-tint: 213 232 218;
+    --brand-light: 191 229 138;
+  }
+
+  .is-team {
+    --brand: 4 68 112;
+    --brand-deep: 3 48 79;
+    --brand-tint: 216 230 239;
+    --brand-light: 181 218 242;
+    --primary: 204 93% 23%;
+    --ring: 204 93% 23%;
   }
 }
 
@@ -50,32 +65,41 @@
     text-rendering: optimizeLegibility;
   }
 
+  :focus-visible {
+    outline: 3px solid rgb(var(--brand));
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   ::selection {
     @apply bg-lime text-forest;
   }
 
   h1, h2, h3, h4 {
-    @apply font-display font-bold tracking-tight;
+    @apply font-display font-semibold tracking-tight;
   }
 }
 
 @layer components {
   .btn-lime {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 font-semibold text-forest transition-all;
-    background: linear-gradient(135deg, #D3F77A 0%, #5FD38A 100%);
-    box-shadow: 0 10px 30px -8px rgba(95, 211, 138, .55), inset 0 0 0 1px rgba(255, 255, 255, .35);
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-brand px-6 font-bold text-white transition-colors;
   }
   .btn-lime:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 16px 36px -8px rgba(95, 211, 138, .7), inset 0 0 0 1px rgba(255, 255, 255, .45);
+    @apply bg-brand-deep;
   }
   .btn-lime:disabled {
     @apply cursor-not-allowed opacity-60;
     transform: none;
   }
   .badge-grad {
-    background: linear-gradient(145deg, #12A05A, #0B7A43);
-    box-shadow: 0 8px 18px -8px rgba(11, 122, 67, .7);
+    @apply bg-brand-tint text-brand;
   }
   .bg-hero {
     background: radial-gradient(90% 70% at 80% 0%, #9BE564 0%, #12A05A 30%, #06301A 70%, #03160D 100%);
@@ -137,4 +161,9 @@ body {
 
 ::-webkit-scrollbar-thumb {
   @apply rounded-full bg-primary/20;
+}
+
+/* Public website: links to sections on the page glide. */
+@media (prefers-reduced-motion: no-preference) {
+  html.site { scroll-behavior: smooth; }
 }

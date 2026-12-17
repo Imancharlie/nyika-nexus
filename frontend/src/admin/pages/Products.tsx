@@ -6,6 +6,7 @@ import { adminApi, useAdminList, useAdminMutation } from "../lib";
 import { Btn, Field, inputClass, PageTitle, Pill, SearchBox, Select, Table, Td } from "../ui";
 import { formatTZS } from "@/lib/utils";
 import type { Product } from "@/types";
+import { tr } from "../sw";
 
 const CATS = [
   { value: "mbegu", label: "Seeds (Mbegu)" },
@@ -73,10 +74,10 @@ const ProductForm = ({ draft, onDone }: { draft: Draft; onDone: () => void }) =>
         <input className={`${inputClass} mt-2`} placeholder="https://…" value={form.imageUrl} onChange={set("imageUrl")} />
       </Field>
       <div className="flex gap-6 text-sm">
-        <label className="flex items-center gap-2"><Switch checked={form.featured} onCheckedChange={(v) => setForm({ ...form, featured: v })} /> Featured</label>
-        <label className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /> Visible in shop</label>
+        <label className="flex items-center gap-2"><Switch checked={form.featured} onCheckedChange={(v) => setForm({ ...form, featured: v })} /> {tr("Featured")}</label>
+        <label className="flex items-center gap-2"><Switch checked={form.active} onCheckedChange={(v) => setForm({ ...form, active: v })} /> {tr("Visible in shop")}</label>
       </div>
-      <Btn type="submit" disabled={save.isPending} className="w-full">Save product</Btn>
+      <Btn type="submit" disabled={save.isPending} className="w-full">{tr("Save product")}</Btn>
     </form>
   );
 };
@@ -96,7 +97,7 @@ const Products = () => {
 
   return (
     <div>
-      <PageTitle title="Products" subtitle="Items farmers can buy in the shop (Bidhaa)." action={<Btn onClick={() => setEditing(empty)}><Plus className="h-4 w-4" /> Add product</Btn>} />
+      <PageTitle title={tr("Products")} action={<Btn onClick={() => setEditing(empty)}><Plus className="h-4 w-4" /> {tr("Add product")}</Btn>} />
       <div className="mb-4 flex flex-wrap gap-2">
         <SearchBox value={search} onChange={setSearch} placeholder="Search products" />
         <Select value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...CATS]} />
@@ -132,10 +133,10 @@ const Products = () => {
 
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto rounded-3xl">
-          <DialogHeader><DialogTitle>{editing?.id ? "Edit product" : "New product"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editing?.id ? tr("Edit product") : tr("New product")}</DialogTitle></DialogHeader>
           {editing && <ProductForm draft={editing} onDone={() => setEditing(null)} />}
           {editing?.id && (
-            <Btn variant="danger" className="mt-3" onClick={() => { if (!confirm(`Delete ${editing.name}?`)) return; remove.mutate(editing.id!); setEditing(null); }}>Delete product</Btn>
+            <Btn variant="danger" className="mt-3" onClick={() => { if (!confirm(`Delete ${editing.name}?`)) return; remove.mutate(editing.id!); setEditing(null); }}>{tr("Delete product")}</Btn>
           )}
         </DialogContent>
       </Dialog>

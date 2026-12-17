@@ -1,11 +1,10 @@
 import logging
 import re
-import threading
 
 import requests
-from django.db import close_old_connections
 
 from accounts.phone import to_beem
+from common.background import run_later
 
 from .models import Broadcast, IntegrationSetting, SmsLog
 
@@ -77,7 +76,6 @@ def send_sms(phones: list[str] | str, message: str, purpose: str = "general", br
 
 def send_broadcast_async(broadcast: Broadcast, phones: list[str]) -> None:
     def run():
-        close_old_connections()
         try:
             sent, failed = send_sms(phones, broadcast.message, purpose="broadcast", broadcast=broadcast)
             broadcast.sent_count, broadcast.failed_count = sent, failed
@@ -86,6 +84,5 @@ def send_broadcast_async(broadcast: Broadcast, phones: list[str]) -> None:
             broadcast.status = "failed"
             broadcast.failed_count = len(phones)
         broadcast.save(update_fields=["sent_count", "failed_count", "status"])
-        close_old_connections()
 
-    threading.Thread(target=run, daemon=True).start()
+    run_later(run)

@@ -105,6 +105,10 @@ class Payment(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="payments")
     order = models.ForeignKey(Order, null=True, blank=True, on_delete=models.SET_NULL, related_name="payments")
+    service_request = models.ForeignKey("farm.ServiceRequest", null=True, blank=True, on_delete=models.SET_NULL,
+                                        related_name="payments")
+    # The code from the farmer's payment SMS or bank slip, for payments the team checks by hand.
+    payer_code = models.CharField(max_length=60, blank=True)
     reference = models.CharField(max_length=20, unique=True, editable=False)
     amount = models.PositiveIntegerField()
     phone = models.CharField(max_length=16)
@@ -138,10 +142,18 @@ class Payment(models.Model):
         if self.order:
             self.order.payment_status = "imelipwa"
             self.order.save(update_fields=["payment_status"])
+        if self.service_request:
+            from farm.orders import on_paid
+
+            on_paid(self)
+            return
         notify(self.user, "malipo", "Malipo yamepokelewa",
-               f"Tumepokea TSh {self.amount:,} kwa {self.description}. Asante!", "/lipia")
+               f"Tumepokea TSh {self.amount:,} kwa {self.description}. Asante!", "/lipia",
+               en=("Payment received", f"We received TSh {self.amount:,} for {self.description}. Thank you!"))
 
     def mark_failed(self, raw: dict | None = None):
+        if self.status == "imelipwa":
+            return
         self.status = "imeshindikana"
         if raw:
             self.raw = raw

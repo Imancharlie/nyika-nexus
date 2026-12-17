@@ -8,12 +8,12 @@ from farm.models import notify
 from integrations import payments as gateway
 
 from .models import Order, OrderRequest, Payment, Product
+from .pay import start_payment
 from .serializers import (
     OrderCreateSerializer,
     OrderRequestSerializer,
     OrderSerializer,
     PaymentSerializer,
-    PayOrderSerializer,
     ProductSerializer,
 )
 
@@ -41,7 +41,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Crea
         serializer.is_valid(raise_exception=True)
         order = serializer.save()
         notify(request.user, "oda", "Oda imepokelewa",
-               f"Oda {order.code} ya TSh {order.total:,} imepokelewa. Lipia ili tuanze kuiandaa.", "/oda")
+               f"Oda {order.code} ya TSh {order.total:,} imepokelewa. Lipia ili tuanze kuiandaa.", "/bidhaa/oda")
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
@@ -63,24 +63,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.Crea
             return Response({"detail": "Oda hii imeshalipwa."}, status=status.HTTP_400_BAD_REQUEST)
         if order.status == "imeghairiwa":
             return Response({"detail": "Oda hii imeghairiwa."}, status=status.HTTP_400_BAD_REQUEST)
-        serializer = PayOrderSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        payment = Payment.objects.create(
-            user=request.user, order=order, amount=order.total,
-            phone=serializer.validated_data.get("phone") or order.phone,
-            description=f"Oda {order.code}",
-        )
-        result = gateway.initiate(payment)
-        payment.provider_reference = result["provider_reference"]
-        payment.provider_message = result["message"][:255]
-        if not result["ok"] and result["message"] != "not_configured":
-            payment.status = "imeshindikana"
-        payment.save()
-        return Response({
-            "payment": PaymentSerializer(payment).data,
-            "gateway": "pending_confirmation" if result["ok"] else (
-                "manual" if result["message"] == "not_configured" else "failed"),
-        }, status=status.HTTP_201_CREATED)
+        return start_payment(request, amount=order.total, description=f"Oda {order.code}", order=order)
 
 
 class OrderRequestViewSet(mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
@@ -99,4 +82,13 @@ class PaymentViewSet(viewsets.ReadOnlyModelViewSet):
     pagination_class = None
 
     def get_queryset(self):
-        return Payment.objects.filter(user=self.request.user).select_related("order")
+        return Payment.objects.filter(user=self.request.user).select_related("order", "service_request")
+
+    @action(detail=True, methods=["post"])
+    def check(self, request, pk=None):
+        """The waiting screen asks this every few seconds."""
+        payment = self.get_object()
+        if payment.method == "mobile" and payment.status == "inasubiri":
+            gateway.refresh(payment)
+            payment.refresh_from_db()
+        return Response(self.get_serializer(payment).data)

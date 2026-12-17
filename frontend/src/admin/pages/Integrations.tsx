@@ -1,151 +1,113 @@
 import { useState } from "react";
-import { CheckCircle2, CircleDashed, KeyRound, Lock, MessageSquareText, Sparkles, Wallet } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
-import { adminApi, fmtDate, useAdminMutation, useAdminQuery } from "../lib";
-import { Btn, Card, Field, inputClass, PageTitle, Pill } from "../ui";
+import { Bell, MessageSquareText, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
+import { API_BASE, api, ApiError } from "@/lib/api";
+import { useConfig } from "@/hooks/useField";
+import { pushOn, turnOnPush } from "@/lib/push";
+import { useL } from "@/lib/l";
+import { Badge, Button, Card, Field, Hint, Load, Round, Title, fieldClass } from "@/app/kit";
+import { adminApi, useAdminMutation, useAdminQuery } from "../lib";
 
+type Kind = "payment" | "sms" | "push" | "ai";
 type Integration = {
-  kind: "sms" | "payment" | "ai";
-  provider: string;
-  providerLabel: string;
-  enabled: boolean;
-  configured: boolean;
-  ready: boolean;
-  publicFields: string[];
-  secretFields: string[];
-  requiredFields: string[];
-  config: Record<string, string>;
-  secrets: Record<string, { set: boolean; masked: string }>;
-  updatedAt: string;
+  kind: Kind; enabled: boolean; configured: boolean; ready: boolean; publicFields: string[]; secretFields: string[]; requiredFields: string[];
+  config: Record<string, string>; secrets: Record<string, { set: boolean; masked: string }>; updatedAt: string;
 };
 
-const LABELS: Record<string, { label: string; hint?: string }> = {
-  sender_id: { label: "Sender ID", hint: "The approved sender name in your Beem account, e.g. AGRIMIKA" },
-  api_key: { label: "API key" },
-  secret_key: { label: "Secret key" },
-  provider_name: { label: "Provider name", hint: "e.g. Selcom, AzamPay, ClickPesa" },
-  base_url: { label: "API base URL", hint: "From the provider's documentation" },
-  merchant_id: { label: "Merchant / vendor ID" },
-  callback_url: { label: "Callback URL", hint: "Give this to the provider: https://<your-domain>/api/payments/webhook/" },
-  currency: { label: "Currency", hint: "TZS" },
-  webhook_secret: { label: "Webhook secret", hint: "Sent by the provider in the X-Webhook-Secret header" },
-  model: { label: "Model", hint: "Anthropic model id, e.g. claude-sonnet-4-5" },
+const INFO: Record<Kind, { icon: JSX.Element; name: [string, string]; does: [string, string]; where?: [string, string] }> = {
+  payment: { icon: <Wallet strokeWidth={1.7} />, name: ["Malipo: Snippe", "Payments: Snippe"], does: ["Mkulima analipa kwa simu yake", "Farmers pay from their phone"], where: ["https://snippe.sh", "snippe.sh"] },
+  sms: { icon: <MessageSquareText strokeWidth={1.7} />, name: ["SMS: Beem Africa", "SMS: Beem Africa"], does: ["Namba za uthibitisho, bei na arifa", "Codes, prices and alerts"], where: ["https://beem.africa", "beem.africa"] },
+  ai: { icon: <Sparkles strokeWidth={1.7} />, name: ["Mshauri: Claude", "Advisor: Claude"], does: ["Anajibu maswali ya wakulima", "Answers farmers' questions"], where: ["https://console.anthropic.com", "console.anthropic.com"] },
+  push: { icon: <Bell strokeWidth={1.7} />, name: ["Arifa za simu", "Phone notifications"], does: ["Tayari. Hazihitaji akaunti.", "Ready. No account needed."] },
 };
+const ORDER: Kind[] = ["payment", "sms", "ai", "push"];
 
-const INFO = {
-  sms: {
-    icon: MessageSquareText,
-    title: "SMS: Beem Africa",
-    text: "Paste your Beem API key and secret (Beem dashboard → Profile → Authentication information) and switch it on. Phone verification at sign-up, password reset by SMS and SMS announcements start working immediately.",
-  },
-  payment: {
-    icon: Wallet,
-    title: "Payments: gateway (placeholder)",
-    text: "No provider chosen yet. Until one is connected, farmers' payment requests appear under Payments for you to confirm manually. When you pick a provider, enter its details here; the request format may need a small code adjustment for that provider.",
-  },
-  ai: {
-    icon: Sparkles,
-    title: "Farming advisor (Mshauri)",
-    text: "Paste your Anthropic API key from console.anthropic.com. The base URL is https://api.anthropic.com and the model starts as claude-sonnet-4-5 — change the model if your account uses another Claude id. Save, switch it on, then test the connection. Mshauri answers with Claude once it is on.",
-  },
+const LABEL: Record<string, [string, string]> = {
+  business_email: ["Barua pepe ya biashara", "Business email"], callback_url: ["Webhook URL (iweke kwenye Snippe)", "Webhook URL (add it in Snippe)"],
+  api_key: ["API key", "API key"], webhook_secret: ["Webhook secret", "Webhook secret"], sender_id: ["Sender ID iliyoidhinishwa", "Approved sender ID"],
+  secret_key: ["Secret key", "Secret key"], model: ["Modeli", "Model"], contact: ["Barua pepe au tovuti yenu", "Your email or website"],
 };
+const HOLDER: Record<string, string> = { "payment.api_key": "snp_…", "payment.webhook_secret": "whsec_…", "ai.api_key": "sk-ant-…" };
+const HIDE = ["public_key", "private_key", "base_url"];
+const MODELS: [string, string, string][] = [["claude-sonnet-5-5", "Sonnet 5.5, inapendekezwa", "Sonnet 5.5, recommended"], ["claude-opus-5-5", "Opus 5.5, bora zaidi", "Opus 5.5, strongest"], ["claude-haiku-5-5", "Haiku 5.5, nafuu", "Haiku 5.5, cheapest"]];
 
-const IntegrationCard = ({ item }: { item: Integration }) => {
-  const [config, setConfig] = useState(item.config);
-  const [secrets, setSecrets] = useState<Record<string, string>>({});
-  const [testPhone, setTestPhone] = useState("");
+const webhook = () => new URL(`${API_BASE}/payments/webhook/`, location.origin).href;
+
+const One = ({ item }: { item: Integration }) => {
+  const { L } = useL();
   const info = INFO[item.kind];
-  const Icon = info.icon;
+  const { data: config } = useConfig();
+  const [open, setOpen] = useState(false);
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...item.config, ...(item.kind === "payment" && !item.config.callback_url ? { callback_url: webhook() } : {}) }));
+  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [phone, setPhone] = useState("");
+  const [testing, setTesting] = useState(false);
+  const path = `/admin/integrations/${item.kind}/`;
+  const save = useAdminMutation((b: Record<string, unknown>) => adminApi.put(path, b), L("Imehifadhiwa", "Saved"));
+  const toggle = useAdminMutation((enabled: boolean) => adminApi.put(path, { enabled }));
 
-  const save = useAdminMutation(
-    (body: Record<string, unknown>) => adminApi.put(`/admin/integrations/${item.kind}/`, body),
-    "Settings saved (keys are stored encrypted)",
-  );
-  const test = useAdminMutation(async () => {
-    const res = await adminApi.post<{ ok: boolean; detail: string }>(`/admin/integrations/${item.kind}/`, { phone: testPhone });
-    if (res.ok) toast.success(item.kind === "sms" ? "Test SMS sent. Check the phone." : res.detail);
-    else toast.error(`Test failed: ${res.detail}`);
-    return res;
-  });
-
-  const submit = async () => {
-    await save.mutateAsync({ config, secrets });
-    setSecrets({});
+  const test = async () => {
+    setTesting(true);
+    try {
+      if (item.kind === "push" && config?.pushKey && !(await pushOn())) await turnOnPush(config.pushKey);
+      const r = await api.post<{ ok: boolean; detail: string }>(path, { phone });
+      if (r.ok) toast.success(r.detail || L("Inafanya kazi.", "It works."));
+      else toast.error(r.detail);
+    } catch (e) { toast.error(e instanceof ApiError ? e.message : L("Imeshindikana", "It failed")); }
+    setTesting(false);
   };
 
-  const toggle = useAdminMutation(
-    (enabled: boolean) => adminApi.put(`/admin/integrations/${item.kind}/`, { enabled }),
-    item.enabled ? "Switched off" : "Switched on",
-  );
-
   return (
-    <Card className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl badge-grad text-white"><Icon className="h-5 w-5" /></span>
-          <div>
-            <h2 className="text-lg font-bold">{info.title}</h2>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {item.ready ? <Pill tone="green"><CheckCircle2 className="mr-1 h-3 w-3" /> Live</Pill> : item.configured ? <Pill tone="amber">Configured, switched off</Pill> : <Pill><CircleDashed className="mr-1 h-3 w-3" /> Not configured</Pill>}
+    <Card className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Round>{info.icon}</Round>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left">
+          <span className="text-base font-semibold">{L(...info.name)}</span>
+          <span className="text-[12.5px] text-muted-foreground">{item.ready ? L(...info.does) : item.configured ? L("Imejazwa, imezimwa", "Filled in, switched off") : L("Bonyeza kuweka funguo", "Tap to add the keys")}</span>
+        </button>
+        {item.configured ? <Switch checked={item.enabled} disabled={toggle.isPending} onCheckedChange={(v) => toggle.mutate(v)} aria-label={L(...info.name)} /> : <Badge>{L("Bado", "Not set")}</Badge>}
+      </div>
+      {open && (
+        <form className="flex flex-col gap-3 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ config: values, secrets }, { onSuccess: () => setSecrets({}) }); }}>
+          {info.where && <Hint>{L("Funguo unazipata hapa:", "Get the keys here:")} <a className="font-semibold text-brand underline" href={info.where[0]} target="_blank" rel="noopener noreferrer">{info.where[1]}</a></Hint>}
+          {item.publicFields.filter((f) => !HIDE.includes(f)).map((f) => (
+            <Field key={f} label={L(...(LABEL[f] ?? [f, f]))}>
+              {f === "model" ? (
+                <select className={fieldClass} value={values[f]} onChange={(e) => setValues({ ...values, [f]: e.target.value })}>
+                  {!MODELS.some(([v]) => v === values[f]) && <option value={values[f]}>{values[f]}</option>}
+                  {MODELS.map(([v, sw, en]) => <option key={v} value={v}>{L(sw, en)}</option>)}
+                </select>
+              ) : <input className={fieldClass} value={values[f] ?? ""} autoComplete="off" onChange={(e) => setValues({ ...values, [f]: e.target.value })} />}
+            </Field>
+          ))}
+          {item.secretFields.filter((f) => !HIDE.includes(f)).map((f) => (
+            <Field key={f} label={L(...(LABEL[f] ?? [f, f]))} hint={item.secrets[f]?.set ? L(`Ipo: ${item.secrets[f].masked}. Acha wazi kuibakiza.`, `Saved: ${item.secrets[f].masked}. Leave empty to keep it.`) : undefined}>
+              <input type="password" autoComplete="new-password" className={fieldClass} placeholder={HOLDER[`${item.kind}.${f}`] ?? ""} value={secrets[f] ?? ""} onChange={(e) => setSecrets({ ...secrets, [f]: e.target.value.trim() })} />
+            </Field>
+          ))}
+          <Button type="submit" busy={save.isPending}>{L("Hifadhi", "Save")}</Button>
+          {item.configured && (
+            <div className="flex items-end gap-2">
+              {item.kind === "sms" && <div className="min-w-0 flex-1"><Field label={L("Simu ya kujaribu", "Phone to test")}><input inputMode="tel" className={fieldClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07XX XXX XXX" /></Field></div>}
+              <Button look="soft" className={item.kind === "sms" ? "" : "flex-1"} busy={testing} onClick={() => void test()}>{L("Jaribu", "Test")}</Button>
             </div>
-          </div>
-        </div>
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <Switch checked={item.enabled} disabled={!item.configured || toggle.isPending} onCheckedChange={(v) => toggle.mutate(v)} /> {item.enabled ? "On" : "Off"}
-        </label>
-      </div>
-      <p className="text-sm text-muted-foreground">{info.text}</p>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {item.publicFields.map((f) => (
-          <Field key={f} label={`${LABELS[f]?.label ?? f}${item.requiredFields.includes(f) ? " *" : ""}`} hint={LABELS[f]?.hint}>
-            <input className={inputClass} value={config[f] ?? ""} onChange={(e) => setConfig({ ...config, [f]: e.target.value })} />
-          </Field>
-        ))}
-        {item.secretFields.map((f) => (
-          <Field key={f} label={`${LABELS[f]?.label ?? f}${item.requiredFields.includes(f) ? " *" : ""}`} hint={item.secrets[f]?.set ? `Saved: ${item.secrets[f].masked}. Leave blank to keep it.` : LABELS[f]?.hint}>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                type="password"
-                autoComplete="off"
-                className={`${inputClass} pl-9`}
-                value={secrets[f] ?? ""}
-                placeholder={item.secrets[f]?.set ? "••••••••" : "Paste here"}
-                onChange={(e) => setSecrets({ ...secrets, [f]: e.target.value })}
-              />
-            </div>
-          </Field>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-        <Btn onClick={submit} disabled={save.isPending}><KeyRound className="h-4 w-4" /> Save</Btn>
-        {item.kind === "sms" ? (
-          <>
-            <input className={`${inputClass} w-48`} placeholder="Test phone (0712…)" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} />
-            <Btn variant="outline" disabled={!item.configured || test.isPending} onClick={() => test.mutate(undefined)}>Send test SMS</Btn>
-          </>
-        ) : (
-          <Btn variant="outline" disabled={!item.configured || test.isPending} onClick={() => test.mutate(undefined)}>
-            {item.kind === "ai" ? "Test connection" : "Check settings"}
-          </Btn>
-        )}
-        <span className="ml-auto text-xs text-muted-foreground">Last updated {fmtDate(item.updatedAt)}</span>
-      </div>
+          )}
+        </form>
+      )}
     </Card>
   );
 };
 
 const Integrations = () => {
-  const { data } = useAdminQuery<Integration[]>("/admin/integrations/");
+  const { L } = useL();
+  const q = useAdminQuery<Integration[]>("/admin/integrations/");
   return (
-    <div className="space-y-6">
-      <PageTitle title="API settings" subtitle="Connect the farming advisor, SMS and payments. Keys are encrypted before they are saved and are never shown again in full." />
-      {data?.map((item) => <IntegrationCard key={`${item.kind}-${item.updatedAt}`} item={item} />)}
+    <div className="flex flex-col gap-3">
+      <Title>{L("Funguo za huduma", "Service keys")}</Title>
+      <Hint>{L("Funguo hufichwa kabla ya kuhifadhiwa na hazionyeshwi tena.", "Keys are encrypted and never shown again.")}</Hint>
+      <Load q={q}>{(list) => <div className="flex flex-col gap-3">{ORDER.map((k) => list.find((i) => i.kind === k)).filter((i): i is Integration => !!i).map((i) => <One key={`${i.kind}-${i.updatedAt}`} item={i} />)}</div>}</Load>
     </div>
   );
 };
-
 export default Integrations;

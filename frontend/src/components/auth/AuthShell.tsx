@@ -1,158 +1,104 @@
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Eye, EyeOff, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { Bars, fieldClass } from "@/app/kit";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { useL } from "@/lib/l";
 import { cn } from "@/lib/utils";
 
-export const LanguageSwitch = ({ dark = false }: { dark?: boolean }) => {
-  const { lang, setLang } = useLanguage();
-  return (
-    <div
-      role="group"
-      aria-label="Language"
-      className={cn(
-        "flex rounded-full border p-[3px]",
-        dark ? "border-white/15 bg-white/10" : "border-border bg-white",
-      )}
-    >
-      {(["sw", "en"] as const).map((l) => (
-        <button
-          key={l}
-          type="button"
-          aria-pressed={lang === l}
-          onClick={() => setLang(l)}
-          className={cn(
-            "min-h-[34px] min-w-[40px] rounded-full text-[13px] font-semibold tracking-wide transition-colors",
-            lang === l
-              ? dark
-                ? "bg-white text-forest"
-                : "bg-forest text-white"
-              : dark
-                ? "text-white/75"
-                : "text-muted-foreground",
-          )}
-        >
-          {l.toUpperCase()}
-        </button>
-      ))}
-    </div>
-  );
+type ShellProps = {
+  title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode;
+  /** Shows "1 / 3" progress. */
+  step?: number; steps?: number;
+  onBack?: () => void;
 };
 
-type ShellProps = { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode };
-
-const AuthShell = ({ title, subtitle, children, footer }: ShellProps) => {
-  const { t, lt } = useLanguage();
+/** One quiet page for every sign-in and sign-up screen; a photo joins it on computers. */
+const AuthShell = ({ title, subtitle, children, footer, step, steps = 3, onBack }: ShellProps) => {
+  const { L, lang } = useL();
+  const { setLang } = useLanguage();
+  const other = lang === "sw" ? "en" : "sw";
+  const back = "-ml-3 grid h-12 w-12 shrink-0 place-items-center rounded-full hover:bg-card";
   return (
-    <div className="min-h-screen bg-forest lg:grid lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden bg-hero p-12 text-white lg:flex lg:flex-col">
-        <svg className="absolute inset-x-0 bottom-0 w-full opacity-30" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 160V90C70 50 150 36 240 50 150 62 80 104 40 160Z" fill="#C8F169" opacity=".5" />
-          <path d="M60 160C120 90 230 52 360 40 270 72 200 116 160 160Z" fill="#fff" opacity=".35" />
-          <path d="M220 160C270 106 330 72 400 62V160Z" fill="#C8F169" opacity=".45" />
-        </svg>
-        <Link to="/" className="relative flex items-center gap-3">
-          <img src="/brand/mark-light.png" alt="" className="h-10 w-auto" />
-          <img src="/brand/wordmark-light.png" alt="AGRIMIKA" className="h-4 w-auto" />
-        </Link>
-        <div className="relative mt-auto max-w-md">
-          <h2 className="font-display text-6xl font-bold leading-[.95] tracking-[-.04em]">
-            {lt("h1a")}
-            <br />
-            {lt("h1b")}
-            <br />
-            {lt("h1c")}
-          </h2>
-          <p className="mt-6 text-lg text-white/85">{lt("hero_sub")}</p>
-          <p className="mt-8 inline-flex items-center gap-2 text-white/85">
-            <ShieldCheck className="h-5 w-5 text-lime" /> {t("auth.free")}
-          </p>
+    <div className="min-h-[100dvh] bg-background text-ink lg:grid lg:grid-cols-2">
+      <aside aria-hidden="true" className="sticky top-0 hidden h-[100dvh] p-4 lg:block">
+        <div className="relative h-full overflow-hidden rounded-[28px]">
+          <img src="/photos/drone.webp" alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-10 pt-40 text-[40px] font-medium leading-[1.08] tracking-[-.04em] text-white">
+            {L("Mazao yenye afya, kwa nguvu ya droni.", "Healthy crops, powered by drones.")}
+          </div>
         </div>
       </aside>
 
-      <main className="flex min-h-screen flex-col">
-        <header className="flex items-center justify-between gap-3 px-5 pb-6 pt-[max(1rem,env(safe-area-inset-top))] lg:px-10 lg:pt-8">
-          <Link to="/" className="flex items-center gap-2 text-white/80 transition-colors hover:text-white">
-            <ArrowLeft className="h-4 w-4" />
-            <img src="/brand/mark-light.png" alt="" className="h-8 w-auto lg:hidden" />
-            <span className="hidden text-sm font-medium lg:inline">{t("auth.back_home")}</span>
-          </Link>
-          <LanguageSwitch dark />
+      <div className="flex min-h-[100dvh] flex-col">
+        <header className="flex h-[76px] items-center gap-1 px-5 pt-[env(safe-area-inset-top)] sm:px-8">
+          {onBack
+            ? <button type="button" onClick={onBack} aria-label={L("Rudi", "Back")} className={back}><ArrowLeft className="h-[22px] w-[22px]" /></button>
+            : <Link to="/" aria-label={L("Rudi mwanzo", "Back to home")} className={back}><ArrowLeft className="h-[22px] w-[22px]" /></Link>}
+          <span className="flex items-center gap-2 text-[19px] font-bold tracking-tight"><img src="/brand/mark-color.png" alt="" className="h-7 w-auto" />Agrimika</span>
+          <button type="button" lang={other} onClick={() => setLang(other)} aria-label={other === "en" ? "Switch to English" : "Badili kwa Kiswahili"} className="-mr-2 ml-auto min-h-12 min-w-12 text-sm font-bold text-brand">{other.toUpperCase()}</button>
         </header>
 
-        <div className="flex flex-1 flex-col rounded-t-[36px] bg-background px-5 pb-10 pt-8 sm:px-8 lg:mx-10 lg:mb-10 lg:flex-none lg:rounded-[36px] lg:px-12 lg:py-12">
-          <div className="mx-auto w-full max-w-md">
-            <h1 className="font-display text-[34px] font-bold leading-tight tracking-[-.03em] text-foreground">{title}</h1>
-            {subtitle && <p className="mt-2 text-[15px] text-muted-foreground">{subtitle}</p>}
-            <div className="mt-8">{children}</div>
-            {footer && <div className="mt-8 text-center text-[15px] text-muted-foreground">{footer}</div>}
-          </div>
-        </div>
-      </main>
+        <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 sm:pt-10 lg:justify-center lg:pb-24 lg:pt-0">
+          {step && (
+            <div className="mb-7 flex flex-col gap-2">
+              <Bars total={steps} done={step} />
+              <span className="text-[12.5px] text-muted-foreground">{L(`Hatua ${step} kati ya ${steps}`, `Step ${step} of ${steps}`)}</span>
+            </div>
+          )}
+          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-.035em]">{title}</h1>
+          {subtitle && <p className="mt-2 text-[14px] leading-snug text-muted-foreground">{subtitle}</p>}
+          <div className="mt-7">{children}</div>
+          {footer && <div className="mt-7 text-center text-[14px] text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-bold [&_a]:text-brand">{footer}</div>}
+        </main>
+      </div>
     </div>
   );
 };
 
 export default AuthShell;
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  error?: string;
-  hint?: string;
-  prefix?: ReactNode;
-};
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; error?: string; hint?: string; end?: ReactNode };
 
-export const AuthField = ({ label, error, hint, prefix, id, className, ...props }: FieldProps) => {
+export const AuthField = ({ label, error, hint, end, id, className, ...props }: FieldProps) => {
   const inputId = id ?? props.name;
+  const note = error || hint ? `${inputId}-note` : undefined;
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={inputId} className="text-sm font-semibold text-foreground">
-        {label}
-      </label>
-      <div
-        className={cn(
-          "flex min-h-[52px] items-center gap-2 rounded-2xl border-[1.5px] bg-white px-4 transition-shadow focus-within:border-emerald focus-within:ring-4 focus-within:ring-emerald/15",
-          error ? "border-destructive" : "border-[#BFE3CB]",
-        )}
-      >
-        {prefix && <span className="font-semibold text-emerald">{prefix}</span>}
-        <input
-          id={inputId}
-          aria-invalid={error ? true : undefined}
-          className={cn("min-w-0 flex-1 bg-transparent py-3 text-base outline-none placeholder:text-muted-foreground/60", className)}
-          {...props}
-        />
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={inputId} className="text-[15px] font-semibold">{label}</label>
+      <div className="relative">
+        <input id={inputId} aria-invalid={error ? true : undefined} aria-describedby={note} className={cn(fieldClass, "min-h-[56px]", error && "border-alert", className)} {...props} />
+        {end}
       </div>
-      {error ? (
-        <p className="text-sm font-medium text-destructive">{error}</p>
-      ) : hint ? (
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      ) : null}
+      {note && <p id={note} role={error ? "alert" : undefined} className={error ? "text-[13px] font-semibold text-alert" : "text-[12.5px] leading-snug text-muted-foreground"}>{error || hint}</p>}
     </div>
   );
 };
 
-export const PasswordField = (props: Omit<FieldProps, "type" | "prefix">) => {
-  const [show, setShow] = useState(false);
-  const { t } = useLanguage();
+export const PhoneInput = (props: Omit<FieldProps, "type" | "end" | "label">) => {
+  const { L } = useL();
   return (
-    <div className="relative">
-      <AuthField {...props} type={show ? "text" : "password"} className="pr-16" />
-      <button
-        type="button"
-        onClick={() => setShow((s) => !s)}
-        aria-label={show ? t("auth.hide") : t("auth.show")}
-        className="absolute right-3 top-[34px] flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-      >
-        {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-      </button>
-    </div>
+    <AuthField label={L("Namba ya simu", "Phone number")} name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="0712 345 678"
+      {...props} className="min-h-[64px] text-[22px] font-semibold tracking-wide placeholder:font-normal" />
+  );
+};
+
+export const PasswordField = (props: Omit<FieldProps, "type" | "end">) => {
+  const [show, setShow] = useState(false);
+  const { L } = useL();
+  return (
+    <AuthField
+      {...props}
+      type={show ? "text" : "password"}
+      className="pr-14"
+      end={
+        <button type="button" onClick={() => setShow(!show)} aria-label={show ? L("Ficha nenosiri", "Hide password") : L("Onyesha nenosiri", "Show password")} className="absolute right-1 top-1 grid h-12 w-12 place-items-center rounded-xl text-muted-foreground">
+          {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+        </button>
+      }
+    />
   );
 };
 
 export const FormError = ({ message }: { message?: string | null }) =>
-  message ? (
-    <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
-      {message}
-    </div>
-  ) : null;
+  message ? <div role="alert" className="rounded-2xl bg-alert-tint px-4 py-3 text-[14px] font-semibold text-alert">{message}</div> : null;

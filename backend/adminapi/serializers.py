@@ -1,11 +1,18 @@
 from rest_framework import serializers
 
-from accounts.models import TZ_REGIONS
+from accounts.models import TEAM_ROLES, TZ_REGIONS, User
 from accounts.serializers import UserSerializer
 from community.models import Post
 from community.serializers import GroupSerializer
-from farm.models import ServiceRequest
-from farm.serializers import ConsultationSerializer, ServiceRequestSerializer
+from farm.models import AppSettings, Farm, ServiceRequest
+from farm.serializers import (
+    ArticleSerializer,
+    ConsultationSerializer,
+    FarmReportSerializer,
+    ServiceRequestSerializer,
+    TripGroupSerializer,
+)
+from farm.site import site_numbers
 from integrations.crypto import mask
 from integrations.models import Broadcast, IntegrationSetting, SmsLog
 from market.models import Order, OrderRequest
@@ -23,6 +30,10 @@ class AdminUserSerializer(UserSerializer):
     lastLogin = serializers.DateTimeField(source="last_login", read_only=True)
     ordersCount = serializers.IntegerField(read_only=True, default=0)
     region = serializers.ChoiceField(choices=TZ_REGIONS, required=False, allow_blank=True)
+    role = serializers.ChoiceField(choices=TEAM_ROLES, required=False, allow_blank=True)
+
+    def to_representation(self, obj):
+        return {**super().to_representation(obj), "role": obj.team_role}
 
     class Meta(UserSerializer.Meta):
         fields = UserSerializer.Meta.fields + ["isActive", "lastLogin", "ordersCount"]
@@ -67,15 +78,151 @@ class AdminPaymentSerializer(PaymentSerializer):
 
 class AdminServiceRequestSerializer(ServiceRequestSerializer):
     customer = serializers.SerializerMethodField()
-    status = serializers.ChoiceField(choices=ServiceRequest.STATUSES)
     adminNotes = serializers.CharField(source="admin_notes", required=False, allow_blank=True)
+    preferredDate = serializers.DateField(source="preferred_date", required=False)
+    pilotId = serializers.PrimaryKeyRelatedField(source="pilot", required=False, allow_null=True,
+                                                 queryset=User.objects.filter(is_staff=True))
+    pilotName = serializers.CharField(source="pilot.full_name", read_only=True, default="")
+    sameDay = serializers.SerializerMethodField()
 
     class Meta(ServiceRequestSerializer.Meta):
-        fields = ServiceRequestSerializer.Meta.fields + ["customer", "adminNotes"]
-        read_only_fields = ["price"]
+        fields = ServiceRequestSerializer.Meta.fields + ["customer", "adminNotes", "pilotId", "pilotName", "sameDay"]
+        read_only_fields = ["price", "status"]
 
     def get_customer(self, obj):
         return owner(obj.user)
+
+    def get_sameDay(self, obj):
+        """Other confirmed work that day, so the team does not promise the same crew twice."""
+        if obj.status != "inasubiri" or self.context["view"].action == "list":
+            return []
+        others = ServiceRequest.objects.filter(
+            preferred_date=obj.preferred_date, status__in=["imethibitishwa", "imepangwa"]).exclude(pk=obj.pk)
+        return [{"code": o.code, "acres": o.acres, "place": o.farm_location} for o in others[:8]]
+
+
+class QuoteSerializer(serializers.Serializer):
+    """What the team fills in before the price goes to the farmer."""
+
+    preferredDate = serializers.DateField()
+    startTime = serializers.TimeField(required=False, allow_null=True)
+    workCost = serializers.IntegerField(min_value=0)
+    productCost = serializers.IntegerField(min_value=0)
+    transportCost = serializers.IntegerField(min_value=0)
+    extraCost = serializers.IntegerField(min_value=0, default=0)
+    extraReason = serializers.CharField(allow_blank=True, default="", max_length=160)
+    productName = serializers.CharField(allow_blank=True, default="", max_length=120)
+
+    def validate(self, attrs):
+        if attrs["extraCost"] and not attrs["extraReason"].strip():
+            raise serializers.ValidationError({"extraReason": "Eleza sababu ya gharama ya ziada. Mkulima ataiona."})
+        if attrs["workCost"] + attrs["productCost"] + attrs["transportCost"] + attrs["extraCost"] < 500:
+            raise serializers.ValidationError({"workCost": "Weka bei kwanza."})
+        return attrs
+
+
+class AdminTripGroupSerializer(TripGroupSerializer):
+    startedBy = serializers.CharField(source="started_by.full_name", read_only=True, default="")
+    campaign = serializers.CharField(source="campaign_id", required=False, allow_null=True, allow_blank=True)
+    people = serializers.SerializerMethodField()
+
+    class Meta(TripGroupSerializer.Meta):
+        fields = TripGroupSerializer.Meta.fields + ["campaign", "startedBy", "people", "lat", "lng"]
+        read_only_fields = ["status"]
+
+    def validate_campaign(self, value):
+        return value or None
+
+    def get_people(self, obj):
+        return [{"pk": r.pk, "code": r.code, "name": r.user.full_name, "phone": r.user.phone, "acres": r.acres,
+                 "status": r.status} for r in obj.members]
+
+
+class AdminReportSerializer(FarmReportSerializer):
+    requestId = serializers.PrimaryKeyRelatedField(source="request", required=False, allow_null=True,
+                                                   queryset=ServiceRequest.objects.all())
+    userId = serializers.PrimaryKeyRelatedField(source="user", required=False, queryset=User.objects.all())
+    farmId = serializers.PrimaryKeyRelatedField(source="farm", required=False, allow_null=True,
+                                                queryset=Farm.objects.all())
+    file = serializers.FileField(write_only=True, required=False, allow_null=True)
+    image = serializers.ImageField(write_only=True, required=False, allow_null=True)
+    results = serializers.JSONField(required=False)
+    acres = serializers.FloatField(write_only=True, required=False, min_value=0.1)
+    customer = serializers.SerializerMethodField()
+
+    class Meta(FarmReportSerializer.Meta):
+        fields = FarmReportSerializer.Meta.fields + ["userId", "file", "image", "acres", "customer"]
+
+    def get_customer(self, obj):
+        return owner(obj.user)
+
+    def validate_file(self, value):
+        if value and not value.name.lower().endswith((".pdf", ".jpg", ".jpeg", ".png", ".docx", ".xlsx", ".csv")):
+            raise serializers.ValidationError("Tuma PDF, picha, Word au Excel.")
+        if value and value.size > 25 * 1024 * 1024:
+            raise serializers.ValidationError("Faili lisizidi MB 25.")
+        return value
+
+    def validate_results(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Matokeo si sahihi.")
+        return [{"k": str(r.get("k", ""))[:60], "v": str(r.get("v", ""))[:80],
+                 "level": r.get("level") if r.get("level") in {"low", "good", "high"} else ""}
+                for r in value if isinstance(r, dict) and str(r.get("k", "")).strip()][:30]
+
+    def validate(self, attrs):
+        order = attrs.get("request")
+        if order:
+            attrs["user"], attrs["farm"] = order.user, order.farm
+        if not self.instance and not attrs.get("user"):
+            raise serializers.ValidationError({"requestId": "Chagua oda au mkulima."})
+        farm = attrs.get("farm")
+        if farm and farm.user_id != (attrs.get("user") or self.instance.user).pk:
+            raise serializers.ValidationError({"farmId": "Shamba hili si la mkulima huyu."})
+        return attrs
+
+
+class AdminArticleSerializer(ArticleSerializer):
+    id = serializers.SlugField(read_only=True)
+    readTime = serializers.IntegerField(source="read_time", required=False)
+    author = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True)
+    imageFile = serializers.ImageField(source="image_file", required=False, allow_null=True, write_only=True)
+    checked = serializers.BooleanField(required=False, write_only=True)
+    checkedBy = serializers.CharField(source="checked_by.full_name", read_only=True, default="")
+
+    class Meta(ArticleSerializer.Meta):
+        fields = ArticleSerializer.Meta.fields + ["imageFile", "published", "checked", "checkedBy"]
+
+
+class AppSettingsSerializer(serializers.ModelSerializer):
+    ownDayAcres = serializers.IntegerField(source="own_day_acres", min_value=1)
+    tripGoalAcres = serializers.IntegerField(source="trip_goal_acres", min_value=1)
+    soilBasic = serializers.IntegerField(source="soil_basic", allow_null=True, min_value=0)
+    soilFull = serializers.IntegerField(source="soil_full", allow_null=True, min_value=0)
+    holdHours = serializers.IntegerField(source="hold_hours", min_value=1, max_value=240)
+    paymentCheckMinutes = serializers.IntegerField(source="payment_check_minutes", min_value=1)
+    lipaNetwork = serializers.CharField(source="lipa_network", allow_blank=True)
+    lipaNumber = serializers.CharField(source="lipa_number", allow_blank=True)
+    lipaName = serializers.CharField(source="lipa_name", allow_blank=True)
+    bankName = serializers.CharField(source="bank_name", allow_blank=True)
+    bankAccountName = serializers.CharField(source="bank_account_name", allow_blank=True)
+    bankAccountNumber = serializers.CharField(source="bank_account_number", allow_blank=True)
+    supportPhone = serializers.CharField(source="support_phone", allow_blank=True)
+
+    class Meta:
+        model = AppSettings
+        fields = ["transport", "ownDayAcres", "tripGoalAcres", "soilBasic", "soilFull", "holdHours",
+                  "paymentCheckMinutes", "lipaNetwork", "lipaNumber", "lipaName", "bankName", "bankAccountName",
+                  "bankAccountNumber", "supportPhone", "alerts", "site"]
+
+    def validate_site(self, value):
+        return site_numbers(value)
+
+    def validate_alerts(self, value):
+        roles = dict(TEAM_ROLES)
+        return {event: [r for r in value.get(event, []) if r in roles]
+                for event in ("order", "payment", "group", "question") if isinstance(value.get(event), list)}
 
 
 class AdminConsultationSerializer(ConsultationSerializer):

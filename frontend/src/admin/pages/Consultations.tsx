@@ -3,6 +3,7 @@ import { adminApi, fmtDate, useAdminList, useAdminMutation } from "../lib";
 import { Btn, Card, inputClass, PageTitle, Pager, Pill, Select } from "../ui";
 import { prettyPhone } from "@/lib/api";
 import type { Consultation, Expert } from "@/types";
+import { tr } from "../sw";
 
 type AdminConsultation = Consultation & { customer: { name: string; phone: string }; expertId: string | null };
 
@@ -15,11 +16,11 @@ const ReplyBox = ({ c, experts }: { c: AdminConsultation; experts: Expert[] }) =
   );
   return (
     <div className="mt-3 space-y-2">
-      <textarea rows={3} className={inputClass} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Write the expert's advice…" />
+      <textarea rows={3} className={inputClass} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={tr("Write the expert's advice…")} />
       <div className="flex flex-wrap items-center gap-2">
         <Select value={expertId} onChange={setExpertId} options={experts.map((e) => ({ value: e.id, label: e.name }))} />
         <Btn disabled={!reply.trim() || send.isPending} onClick={() => send.mutate(undefined)}>
-          {c.reply ? "Update reply" : "Send reply"}
+          {c.reply ? tr("Update reply") : tr("Send reply")}
         </Btn>
       </div>
     </div>
@@ -34,12 +35,12 @@ const Consultations = () => {
 
   return (
     <div>
-      <PageTitle title="Consultations" subtitle="Farmers' questions for the experts (Ushauri)." />
+      <PageTitle title={tr("Consultations")} />
       <div className="mb-4">
         <Select value={state} onChange={(v) => { setState(v); setPage(1); }} options={[{ value: "unanswered", label: "Waiting for a reply" }, { value: "answered", label: "Answered" }, { value: "", label: "All" }]} />
       </div>
-      {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-      {!isLoading && !data?.results.length && <Card><p className="text-center text-sm text-muted-foreground">Nothing here.</p></Card>}
+      {isLoading && <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>}
+      {!isLoading && !data?.results.length && <Card><p className="text-center text-sm text-muted-foreground">{tr("Nothing here.")}</p></Card>}
       <div className="grid gap-4 lg:grid-cols-2">
         {data?.results.map((c) => (
           <Card key={c.id}>

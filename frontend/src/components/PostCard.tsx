@@ -93,7 +93,7 @@ const PostVideo = ({ src }: { src: string }) => {
           {playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}
         </button>
         <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/25">
-          <span className="block h-full rounded-full bg-[#C8F169]" style={{ width: `${duration ? (time / duration) * 100 : 0}%` }} />
+          <span className="block h-full rounded-full bg-[#bfe58a]" style={{ width: `${duration ? (time / duration) * 100 : 0}%` }} />
         </span>
         <span className="text-[11px] font-medium tabular-nums text-white/90">{clock(time)} / {clock(duration)}</span>
       </div>

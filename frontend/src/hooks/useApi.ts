@@ -33,17 +33,6 @@ export const usePackages = () => useList<ServicePackage>(["packages"], "/package
 export const usePackage = (id?: string) => useItem<ServicePackage>(["packages", id], `/packages/${id}/`, !!id);
 export const useServiceRequests = () => useList<ServiceRequest>(["service-requests"], "/service-requests/");
 
-export const useCreateServiceRequest = () => {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Record<string, string>) => api.post<ServiceRequest>("/service-requests/", body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["service-requests"] });
-      qc.invalidateQueries({ queryKey: ["notifications"] });
-    },
-  });
-};
-
 export const useExperts = () => useList<Expert>(["experts"], "/experts/");
 export const useLoans = () => useList<Loan>(["loans"], "/loans/");
 export const useConsultations = () => useList<Consultation>(["consultations"], "/consultations/");
@@ -147,7 +136,7 @@ export const usePostActions = () => {
       return { previous };
     },
     onError: (err, _id, context) => {
-      context?.previous.forEach(([key, data]) => qc.setQueryData(key, data));
+      context?.previous.forEach(([key, data]) => qc.setQueryData(key, data as never));
       toast.error(err instanceof ApiError ? err.message : t("toast.fail"));
     },
     onSuccess: (post) => replacePost(qc, post),

@@ -4,6 +4,7 @@ import { Btn, Card, inputClass, PageTitle, Pill, SearchBox, Select, statusTone }
 import { prettyPhone } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { Ticket } from "@/types";
+import { tr } from "../sw";
 
 const STATUS = [
   { value: "wazi", label: "Open" },
@@ -18,7 +19,7 @@ const Thread = ({ id }: { id: number }) => {
   const reply = useAdminMutation(() => adminApi.post(`/admin/tickets/${id}/reply/`, { body }), "Reply sent");
   const setStatus = useAdminMutation((status: string) => adminApi.patch(`/admin/tickets/${id}/`, { status }), "Status updated");
 
-  if (!ticket) return <Card><p className="text-sm text-muted-foreground">Loading…</p></Card>;
+  if (!ticket) return <Card><p className="text-sm text-muted-foreground">{tr("Loading…")}</p></Card>;
 
   return (
     <Card className="flex h-full flex-col">
@@ -41,8 +42,8 @@ const Thread = ({ id }: { id: number }) => {
         ))}
       </div>
       <div className="space-y-2 border-t pt-4">
-        <textarea rows={3} className={inputClass} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a reply… (the farmer gets a notification)" />
-        <Btn disabled={!body.trim() || reply.isPending} onClick={async () => { await reply.mutateAsync(undefined); setBody(""); }}>Send reply</Btn>
+        <textarea rows={3} className={inputClass} value={body} onChange={(e) => setBody(e.target.value)} placeholder={tr("Write a reply… (the farmer gets a notification)")} />
+        <Btn disabled={!body.trim() || reply.isPending} onClick={async () => { await reply.mutateAsync(undefined); setBody(""); }}>{tr("Send reply")}</Btn>
       </div>
     </Card>
   );
@@ -56,15 +57,15 @@ const Support = () => {
 
   return (
     <div>
-      <PageTitle title="Support" subtitle="Help requests from farmers (Msaada)." />
+      <PageTitle title={tr("Support")} />
       <div className="mb-4 flex flex-wrap gap-2">
-        <SearchBox value={search} onChange={setSearch} placeholder="Subject, name or phone" />
+        <SearchBox value={search} onChange={setSearch} placeholder={tr("Subject, name or phone")} />
         <Select value={status} onChange={setStatus} options={[{ value: "", label: "All" }, ...STATUS]} />
       </div>
       <div className="grid gap-4 lg:grid-cols-[360px_1fr]">
         <div className="space-y-2">
-          {isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
-          {!isLoading && !data?.results.length && <Card><p className="text-center text-sm text-muted-foreground">No tickets.</p></Card>}
+          {isLoading && <p className="text-sm text-muted-foreground">{tr("Loading…")}</p>}
+          {!isLoading && !data?.results.length && <Card><p className="text-center text-sm text-muted-foreground">{tr("No tickets.")}</p></Card>}
           {data?.results.map((t) => (
             <button
               key={t.id}
@@ -81,7 +82,7 @@ const Support = () => {
             </button>
           ))}
         </div>
-        {selected ? <Thread key={selected} id={selected} /> : <Card><p className="py-16 text-center text-sm text-muted-foreground">Select a ticket to read and reply.</p></Card>}
+        {selected ? <Thread key={selected} id={selected} /> : <Card><p className="py-16 text-center text-sm text-muted-foreground">{tr("Select a ticket to read and reply.")}</p></Card>}
       </div>
     </div>
   );

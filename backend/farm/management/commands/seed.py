@@ -3,13 +3,25 @@ import re
 from datetime import timedelta
 from pathlib import Path
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
 from accounts.models import User
 from community.models import Comment, Group, GroupMembership, Post
-from farm.models import Article, Expert, LearningCategory, Loan, ServicePackage
+from farm.models import (
+    AppSettings,
+    Article,
+    Campaign,
+    Expert,
+    LearningCategory,
+    Loan,
+    ServicePackage,
+    SprayProduct,
+    TripGroup,
+)
 from market.models import Product
 
 SEED_FILE = Path(__file__).resolve().parents[2] / "fixtures" / "seed.json"
@@ -56,6 +68,9 @@ GROUPS = [
      "photo-1560493676-04071c5f467b"),
 ]
 
+# For the two local demo accounts, demo_meneja and demo_mkulima.
+DEMO_PASSWORD = "Shamba#2026"
+
 POST_AGES = [timedelta(minutes=25), timedelta(hours=2), timedelta(hours=5), timedelta(days=1),
              timedelta(days=2), timedelta(days=3)]
 
@@ -69,24 +84,21 @@ class Command(BaseCommand):
     help = "Load demo content (services, learning, experts, loans, products, groups, posts)."
 
     def add_arguments(self, parser):
+        parser.add_argument("--demo", action="store_true",
+                            help="Also add sample prices, products, campaigns and two accounts. Local use only")
         parser.add_argument("--fresh", action="store_true", help="Delete existing demo content first")
 
     @transaction.atomic
-    def handle(self, *args, fresh=False, **options):
+    def handle(self, *args, fresh=False, demo=False, **options):
+        if demo and not settings.DEBUG:
+            raise CommandError("--demo is for a local computer only. Set DEBUG=true there.")
         data = json.loads(SEED_FILE.read_text(encoding="utf-8"))
         if fresh:
             for model in [Post, Group, Product, Article, LearningCategory, Expert, Loan]:
                 model.objects.all().delete()
             ServicePackage.objects.filter(servicerequest__isnull=True).delete()
 
-        for i, p in enumerate(data["servicePackages"]):
-            ServicePackage.objects.update_or_create(id=p["id"], defaults={
-                "name": p["name"], "description": p["description"], "service_type": p["serviceType"],
-                "coverage": p["coverage"], "price": p["price"], "duration": p["duration"],
-                "includes": p["includes"], "benefits": p["benefits"], "requirements": p["requirements"],
-                "service_area": p["serviceArea"], "featured": p.get("featured", False),
-                "image_url": p.get("image") or "", "sort_order": i,
-            })
+        call_command("setup_app", stdout=self.stdout)
 
         for i, c in enumerate(data["learningCategories"]):
             LearningCategory.objects.update_or_create(id=c["id"], defaults={
@@ -158,7 +170,51 @@ class Command(BaseCommand):
                 for user in members[i:] + members[:i]:
                     GroupMembership.objects.get_or_create(group=group, user=user)
 
+        if demo:
+            self.add_demo()
+
         self.stdout.write(self.style.SUCCESS(
             f"Seeded: {ServicePackage.objects.count()} packages, {Article.objects.count()} articles, "
             f"{Expert.objects.count()} experts, {Loan.objects.count()} loans, {Product.objects.count()} products, "
             f"{Group.objects.count()} groups, {Post.objects.count()} posts."))
+
+    def add_demo(self):
+        """Every number here is invented, only to try the app on a local computer."""
+        for username, first, phone, staff in [("demo_meneja", "Meneja", "+255700900001", True),
+                                              ("demo_mkulima", "Mkulima", "+255700900002", False)]:
+            user, created = User.objects.get_or_create(username=username, defaults={
+                "first_name": first, "last_name": "Mfano", "phone": phone, "phone_verified": True,
+                "region": "Morogoro", "is_staff": staff, "role": "manager" if staff else ""})
+            if created:
+                user.set_password(DEMO_PASSWORD)
+                user.save()
+        for pk, price in {"mbolea": 15000, "wadudu-magonjwa": 15000, "ramani-shamba": 10000}.items():
+            ServicePackage.objects.filter(pk=pk, price=0).update(price=price)
+        rules = AppSettings.load()
+        if rules.transport is None:
+            rules.transport, rules.soil_basic, rules.soil_full = 30000, 40000, 90000
+            rules.save()
+        for name, use, treats, treats_en, sign, sign_en, crops, price in [
+            ("Dawa ya mfano A", "pest", "Viwavijeshi", "Fall armyworm", "Mashimo kwenye majani", "Holes in leaves",
+             ["Mahindi"], 12000),
+            ("Dawa ya mfano B", "pest", "Ukungu", "Blight", "Madoa kwenye majani", "Spots on leaves", ["Nyanya"],
+             18000),
+            ("Mbolea ya maji ya mfano", "feed", "Ukuaji wa majani", "Leaf growth", "Majani ya njano",
+             "Yellow leaves", [], 10000),
+        ]:
+            SprayProduct.objects.get_or_create(name=name, defaults={
+                "use": use, "treats": treats, "treats_en": treats_en, "sign": sign, "sign_en": sign_en,
+                "crops": crops, "price": price, "active": True})
+        today = timezone.localdate()
+        for slug, name, region, start, end, lat, lng, line, line_en in [
+            ("mfano-kilosa", "Kilosa", "Morogoro", 12, 17, -6.83, 36.99, "Usafiri wa droni ni bure siku hizi.",
+             "Drone transport is free on these days."),
+            ("mfano-mbarali", "Mbarali", "Mbeya", 75, 82, -8.65, 34.4, "Weka nafasi mapema.", "Book early."),
+        ]:
+            Campaign.objects.get_or_create(id=slug, defaults={
+                "name": name, "region": region, "starts_on": today + timedelta(days=start),
+                "ends_on": today + timedelta(days=end), "lat": lat, "lng": lng, "line": line, "line_en": line_en,
+                "why": "Droni zitakuwa eneo hili, hivyo hulipii usafiri.",
+                "why_en": "The drones will be in this area, so you pay no transport.", "live": True})
+        TripGroup.objects.get_or_create(campaign_id="mfano-kilosa", place="Kilosa", defaults={
+            "lat": -6.83, "lng": 36.99, "day": today + timedelta(days=13), "status": "open"})
