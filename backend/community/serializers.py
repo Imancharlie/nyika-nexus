@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from accounts.serializers import UserSerializer
 from common.fields import ImageUrlField, media_url, sw_timesince
+from common.video import clean_youtube
 
 from .models import Comment, Group, Post
 
@@ -39,6 +40,8 @@ class PostSerializer(serializers.ModelSerializer):
     imageFile = serializers.ImageField(source="image_file", write_only=True, required=False, allow_null=True)
     video = serializers.SerializerMethodField()
     videoFile = serializers.FileField(source="video_file", write_only=True, required=False, allow_null=True)
+    videoUrl = serializers.CharField(source="video_url", required=False, allow_blank=True, max_length=200)
+    text = serializers.CharField(required=False, allow_blank=True, max_length=3000)
     likes = serializers.SerializerMethodField()
     liked = serializers.SerializerMethodField()
     saved = serializers.SerializerMethodField()
@@ -49,10 +52,18 @@ class PostSerializer(serializers.ModelSerializer):
     class Meta:
         model = Post
         fields = ["id", "author", "authorId", "avatar", "location", "time", "createdAt", "text", "image", "imageFile",
-                  "video", "videoFile", "likes", "liked", "saved", "comments", "groupId"]
+                  "video", "videoFile", "videoUrl", "likes", "liked", "saved", "comments", "groupId"]
 
     def get_video(self, obj):
         return media_url(self.context.get("request"), obj.video_file) or None
+
+    def validate_videoUrl(self, value):
+        if not value.strip():
+            return ""
+        link = clean_youtube(value)
+        if not link:
+            raise serializers.ValidationError("Weka kiungo cha video ya YouTube.")
+        return link
 
     def validate_videoFile(self, value):
         if not value:
@@ -85,6 +96,8 @@ class PostSerializer(serializers.ModelSerializer):
         return obj.pk in self.context.get("saved_ids", set())
 
     def validate(self, attrs):
+        if not self.instance and not (attrs.get("text", "").strip() or attrs.get("image_file") or attrs.get("video_file") or attrs.get("video_url")):
+            raise serializers.ValidationError({"text": "Andika kitu, au weka picha au video."})
         group = attrs.get("group")
         user = self.context["request"].user
         if group and not group.members.filter(pk=user.pk).exists():

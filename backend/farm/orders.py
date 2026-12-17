@@ -175,7 +175,8 @@ def on_paid(payment) -> None:
 def cancel(order: ServiceRequest, reason: str = "", *, by_team: bool = False) -> None:
     order.status = "imeghairiwa"
     order.cancel_reason = reason[:160]
-    order.save(update_fields=["status", "cancel_reason", "updated_at"])
+    order.cancelled_by, order.cancelled_at = ("team" if by_team else "farmer"), timezone.now()
+    order.save(update_fields=["status", "cancel_reason", "cancelled_by", "cancelled_at", "updated_at"])
     order.payments.filter(status="inasubiri").update(status="imeshindikana", provider_message="Order cancelled")
     if by_team:
         notify(order.user, "huduma", f"Hatutaweza kufanya oda {order.code}",

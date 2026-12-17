@@ -15,7 +15,7 @@ import { DroneIcon } from "@/app/icons";
 import type { User } from "@/context/AuthContext";
 import "./dash.css";
 
-const TABS = ["/", "/huduma", "/post", "/jifunze", "/shamba", "/admin"];
+const TABS = ["/", "/mkulima", "/huduma", "/post", "/jifunze", "/shamba", "/admin"];
 
 const AppLayout = () => {
   const { user, setUser } = useAuth();

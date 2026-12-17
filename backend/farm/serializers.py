@@ -50,7 +50,7 @@ class FarmReportSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = FarmReport
-        fields = ["id", "farmId", "requestId", "kind", "title", "results", "meaning", "fileName", "size", "hasImage",
+        fields = ["id", "farmId", "requestId", "kind", "title", "results", "meaning", "advice", "fileName", "size", "hasImage",
                   "createdAt"]
 
     def get_hasImage(self, obj):
@@ -219,6 +219,8 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
     payment = serializers.SerializerMethodField()
     expired = serializers.BooleanField(source="is_expired", read_only=True)
     cancelReason = serializers.CharField(source="cancel_reason", read_only=True)
+    cancelledBy = serializers.CharField(source="cancelled_by", read_only=True)
+    cancelledAt = serializers.DateTimeField(source="cancelled_at", read_only=True)
 
     class Meta:
         model = ServiceRequest
@@ -227,7 +229,7 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
                   "acres", "lat", "lng", "productId", "productName", "productText", "needsAdvice", "bring", "wants",
                   "test", "samples", "nextCrop", "campaignId", "groupId", "group", "tripMode", "workCost",
                   "productCost", "transportCost", "extraCost", "extraReason", "startTime", "quotedAt", "holdUntil",
-                  "otherDay", "paidAt", "visitedAt", "reportDue", "hasStory", "reports", "payment", "expired", "cancelReason"]
+                  "otherDay", "paidAt", "visitedAt", "reportDue", "hasStory", "reports", "payment", "expired", "cancelReason", "cancelledBy", "cancelledAt"]
         read_only_fields = ["price", "status"]
 
     def get_hasStory(self, obj):
@@ -273,7 +275,8 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"acres": "Tuambie ni ekari ngapi."})
             if package.kind == "spray" and not attrs.get("crop_type"):
                 raise serializers.ValidationError({"cropType": "Chagua zao."})
-            if package.kind == "spray" and not (
+            # Someone who brings their own product is never made to pick one from our list.
+            if package.kind == "spray" and attrs.get("bring", "agrimika") == "agrimika" and not (
                     attrs.get("product") or attrs.get("product_text") or attrs.get("needs_advice")):
                 raise serializers.ValidationError({"productId": "Chagua cha kupulizia, au omba msaada."})
         attrs["location"] = attrs.get("location") or user.region

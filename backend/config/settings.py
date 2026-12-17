@@ -157,7 +157,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
     # Per internet address. Farmers on one mobile network can share an address, so codes are
     # also limited per phone number (OTP_PER_PHONE_HOUR).
-    "DEFAULT_THROTTLE_RATES": {"otp": "60/hour", "otp_check": "200/hour", "login": "20/hour"},
+    "DEFAULT_THROTTLE_RATES": {"otp": "60/hour", "otp_check": "200/hour", "login": "20/hour", "places": "400/hour"},
     # Nginx adds the real address last; anything before it can be made up by the caller.
     "NUM_PROXIES": 1,
 }
@@ -196,3 +196,7 @@ AI_API_KEY = env("AI_API_KEY")
 AI_BASE_URL = env("AI_BASE_URL", "https://api.anthropic.com").rstrip("/")
 AI_MODEL = env("AI_MODEL", "claude-sonnet-5-5")
 AI_TIMEOUT = 55
+
+# Place search for the order form (OpenStreetMap's open place database). Their rules ask for a name that says who we are.
+PLACES_URL = os.environ.get("PLACES_URL", "https://nominatim.openstreetmap.org/search")
+PLACES_USER_AGENT = os.environ.get("PLACES_USER_AGENT", "Agrimika/1.0 (Nyika Venture, Tanzania)")

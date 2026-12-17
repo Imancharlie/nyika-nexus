@@ -12,6 +12,7 @@ import { useOrderActions } from "@/hooks/useApi";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { ApiError, normalizePhone } from "@/lib/api";
 import { formatTZS } from "@/lib/utils";
+import { warn } from "@/lib/warn";
 
 const Kikapu = () => {
   const { t } = useLanguage();
@@ -27,9 +28,9 @@ const Kikapu = () => {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!delivery.trim()) return setError(`${t("shop.delivery")}: ${t("auth.err_required")}`);
+    if (!delivery.trim()) return warn(t("shop.delivery"), t("auth.err_required"));
     const normalized = normalizePhone(phone);
-    if (!normalized) return setError(t("auth.err_phone"));
+    if (!normalized) return warn(t("auth.err_phone"), t("auth.err_phone"));
     try {
       await create.mutateAsync({
         items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })),

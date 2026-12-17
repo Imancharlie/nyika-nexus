@@ -39,6 +39,7 @@ export type FarmReport = {
   title: string;
   results: ReportResult[];
   meaning: string;
+  advice?: string;
   fileName: string;
   size: number;
   hasImage: boolean;
@@ -195,6 +196,8 @@ export type ServiceRequest = {
   payment: { id: number; status: PaymentStatus; method: string; code: string; amount: number; createdAt: string } | null;
   expired: boolean;
   cancelReason: string;
+  cancelledBy?: "farmer" | "team" | "";
+  cancelledAt?: string | null;
 };
 
 export type AppConfig = {
@@ -234,6 +237,7 @@ export type Post = {
   text: string;
   image?: string | null;
   video?: string | null;
+  videoUrl?: string;
   likes: number;
   liked: boolean;
   saved: boolean;
@@ -257,14 +261,14 @@ export type LearningArticle = {
   readTime: number;
   image?: string | null;
   author: string;
-  sections: { title: string; body: string }[];
+  sections: { title: string; body: string; image?: string }[];
   actions: string[];
   expertTip?: string;
   relatedIds: string[];
   saved: boolean;
   titleEn: string;
   descriptionEn: string;
-  sectionsEn: { title: string; body: string }[];
+  sectionsEn: { title: string; body: string; image?: string }[];
   videoUrl: string;
   question: string;
   answer: string;

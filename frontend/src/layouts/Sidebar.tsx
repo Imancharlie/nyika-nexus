@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
-import { ListOrdered, MessageCircle, Settings, type LucideProps } from "lucide-react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import { ListOrdered, LogOut, MessageCircle, Settings, type LucideProps } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { Face } from "@/app/kit";
 import { useServiceRequests } from "@/hooks/useApi";
 import { useL } from "@/lib/l";
 import { cn } from "@/lib/utils";
@@ -39,6 +41,9 @@ const FarmerLinks = ({ advisor }: { advisor: boolean }) => {
 /** The menu on computers. Phones and tablets use the bar at the bottom. */
 const Sidebar = ({ tabs, team, advisor }: { tabs: { to: string; label: string; icon: ComponentType<LucideProps> }[]; team: boolean; advisor: boolean }) => {
   const { L } = useL();
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const signOut = () => { logout(); navigate("/", { replace: true }); };
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-border bg-card lg:flex">
       <Link to="/" className="flex h-20 shrink-0 items-center gap-2.5 px-6">
@@ -52,6 +57,15 @@ const Sidebar = ({ tabs, team, advisor }: { tabs: { to: string; label: string; i
         </ul>
         {team ? <Suspense fallback={null}><TeamLinks /></Suspense> : <FarmerLinks advisor={advisor} />}
       </nav>
+      <div className="shrink-0 border-t border-border p-3">
+        <Link to="/wasifu" className="flex min-h-14 items-center gap-3 rounded-xl px-2 hover:bg-inset">
+          <Face src={user?.avatar} name={user?.fullName ?? ""} className="h-10 w-10" />
+          <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold">{user?.fullName}</span><span className="block text-[12px] text-muted-foreground">{L("Akaunti yangu", "My account")}</span></span>
+        </Link>
+        <button type="button" onClick={signOut} className="mt-1 flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-[15px] font-semibold text-alert hover:bg-alert/10 [&_svg]:h-5 [&_svg]:w-5">
+          <LogOut strokeWidth={1.8} /> {L("Toka", "Log out")}
+        </button>
+      </div>
     </aside>
   );
 };

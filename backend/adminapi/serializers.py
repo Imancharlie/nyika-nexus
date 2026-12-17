@@ -175,7 +175,12 @@ class AdminReportSerializer(FarmReportSerializer):
         if order:
             attrs["user"], attrs["farm"] = order.user, order.farm
         if not self.instance and not attrs.get("user"):
-            raise serializers.ValidationError({"requestId": "Chagua oda au mkulima."})
+            raise serializers.ValidationError({"userId": "Chagua mkulima."})
+        # A farmer with one farm needs no farm to be chosen: the report belongs to it.
+        if not self.instance and not attrs.get("farm") and attrs.get("user"):
+            farms = list(Farm.objects.filter(user=attrs["user"])[:2])
+            if len(farms) == 1:
+                attrs["farm"] = farms[0]
         farm = attrs.get("farm")
         if farm and farm.user_id != (attrs.get("user") or self.instance.user).pk:
             raise serializers.ValidationError({"farmId": "Shamba hili si la mkulima huyu."})

@@ -1,3 +1,4 @@
+import { inform } from "@/lib/warn";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setAuthLostHandler, tokens } from "@/lib/api";
 import { dropPush } from "@/lib/push";
@@ -46,7 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(() => Boolean(tokens.get()));
   const queryClient = useQueryClient();
-  const { setLang } = useLanguage();
+  const { lang, setLang } = useLanguage();
 
   const logout = useCallback(() => {
     // The next person to use this phone must not receive this person's messages.
@@ -55,7 +56,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     localStorage.removeItem("agrimika-farm-draft");
     setUser(null);
     queryClient.clear();
-  }, [queryClient]);
+    inform(lang === "en" ? "You are signed out" : "Umetoka kwenye akaunti", lang === "en" ? "Your account is closed on this phone. Sign in again any time." : "Akaunti yako imefungwa kwenye simu hii. Unaweza kuingia tena wakati wowote.");
+  }, [queryClient, lang]);
 
   const refreshUser = useCallback(async () => {
     if (!tokens.get()) return;
@@ -68,9 +70,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    setAuthLostHandler(() => setUser(null));
+    setAuthLostHandler(() => { setUser(null); inform(lang === "en" ? "Please sign in again" : "Ingia tena", lang === "en" ? "Your session ended. Sign in to continue." : "Muda wako wa kuingia umeisha. Ingia ili uendelee."); });
     if (tokens.get()) refreshUser().finally(() => setLoading(false));
-  }, [refreshUser]);
+  }, [refreshUser]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (user?.language === "sw" || user?.language === "en") setLang(user.language);

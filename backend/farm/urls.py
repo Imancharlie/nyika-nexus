@@ -2,6 +2,7 @@ from django.urls import path
 from rest_framework.routers import DefaultRouter
 
 from . import views
+from .places import PlaceSearchView
 from .advisor import (
     AdvisorMessageView,
     AdvisorResetView,
@@ -26,6 +27,7 @@ router.register("loans", views.LoanViewSet, basename="loan")
 router.register("notifications", views.NotificationViewSet, basename="notification")
 
 urlpatterns = [
+    path("places/", PlaceSearchView.as_view()),
     path("advisor/", AdvisorSessionView.as_view()),
     path("advisor/messages/", AdvisorMessageView.as_view()),
     path("advisor/reset/", AdvisorResetView.as_view()),

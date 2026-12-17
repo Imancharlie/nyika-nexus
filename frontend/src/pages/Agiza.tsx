@@ -5,10 +5,12 @@ import { toast } from "sonner";
 import { usePackage } from "@/hooks/useApi";
 import { useCampaigns, useConfig, useFarms, useOrderSteps, usePlan, useSprayProducts } from "@/hooks/useField";
 import { ApiError } from "@/lib/api";
+import { warn } from "@/lib/warn";
 import { acreText, CROPS, isoDay, num, pick, useL, weekday } from "@/lib/l";
 import { formatTZS } from "@/lib/utils";
 import { Back, Bars, Button, Card, Choice, Chips, Field, Hint, Lines, Load, Note, Stepper, fieldClass } from "@/app/kit";
 import { LocationPicker, type Spot } from "@/app/LocationPicker";
+import { ProductChoice } from "@/app/ProductCard";
 import type { Farm, OrderDraft, OrderPlan, ServicePackage, SprayProduct } from "@/types";
 
 const NEXT_CROPS = CROPS.filter((c) => c.v !== "Mengine");
@@ -60,7 +62,6 @@ const Agiza = () => {
   const { data: config } = useConfig();
   const steps = useOrderSteps();
   const [step, setStep] = useState(1);
-  const [error, setError] = useState("");
 
   const [farmId, setFarmId] = useState<number | "new" | null>(null);
   const [spot, setSpot] = useState<Spot>({ place: "", lat: null, lng: null });
@@ -106,14 +107,15 @@ const Agiza = () => {
   const today = isoDay(new Date());
   const placeOk = !!farm || !!spot.place.trim() || spot.lat != null;
 
+  const stop = (text: string, enText: string) => { warn(L("Kuna kitu kimekosekana", "Something is missing"), L(text, enText)); };
+
   const next = () => {
-    setError("");
     if (step === 1) {
-      if (!placeOk) return setError(L("Tuambie shamba liko wapi.", "Tell us where the farm is."));
-      if (spray && !crop) return setError(L("Chagua zao.", "Choose a crop."));
+      if (!placeOk) return stop("Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map.");
+      if (spray && !crop) return stop("Chagua zao litakalopuliziwa.", "Choose the crop to be sprayed.");
     }
-    if (step === 2 && spray && !productId && !other.trim() && !helping) return setError(L("Chagua cha kupulizia, au omba msaada.", "Choose a product, or ask for help."));
-    if (step === 3 && !date && !(mode === "join" && groupId)) return setError(L("Chagua siku.", "Choose a day."));
+    if (step === 2 && spray && bring === "agrimika" && !productId && !other.trim() && !helping) return stop("Chagua cha kupulizia, andika jina lake, au chagua kwamba mtaalamu wetu akuchagulie.", "Choose what to spray, type its name, or let our expert choose for you.");
+    if (step === 3 && !date && !(mode === "join" && groupId)) return stop("Chagua siku unayotaka tuje, au chagua safari ya kikundi.", "Pick the day you want us to come, or join a group trip.");
     setStep(step + 1);
     window.scrollTo(0, 0);
   };
@@ -122,7 +124,7 @@ const Agiza = () => {
     if (!draft) return;
     steps.create.mutate({ ...draft, preferredDate: date || undefined }, {
       onSuccess: (o) => { toast.success(L("Ombi limetumwa.", "Request sent.")); navigate(`/oda/${o.pk}`, { replace: true, state: { fresh: true } }); },
-      onError: (e) => setError(e instanceof ApiError ? e.message : L("Hatukuweza kutuma. Jaribu tena.", "We could not send it. Try again.")),
+      onError: (e) => warn(L("Ombi halijatumwa", "Request not sent"), e instanceof ApiError ? e.message : L("Hatukuweza kutuma. Jaribu tena.", "We could not send it. Try again.")),
     });
   };
 
@@ -168,37 +170,46 @@ const Agiza = () => {
 
           {step === 2 && spray && (
             <div className="flex flex-col gap-3">
-              {!helping && (
+              <h3 className="text-[17px] font-semibold">{L("Tuilete bidhaa?", "Should we bring the product?")}</h3>
+              <div className="flex flex-col gap-2">
+                <Choice on={bring === "agrimika"} onClick={() => setBring("agrimika")} title={L("Ndiyo, mleteni", "Yes, bring it")} sub={L("Bei ya bidhaa inaongezwa.", "Product price is added.")} />
+                <Choice on={bring === "have"} onClick={() => setBring("have")} title={L("Hapana, ninayo", "No, I have it")} sub={L("Iache kwenye chupa yenye lebo.", "Keep it in its labelled bottle.")} />
+                <Choice on={bring === "buy"} onClick={() => setBring("buy")} title={L("Nitainunua mwenyewe", "I will buy it myself")} />
+              </div>
+              {bring !== "agrimika" ? (
+                <Field label={L("Bidhaa ni ipi? (si lazima)", "Which product? (optional)")} hint={L("Tunaweza kuchagua kipimo sahihi.", "Helps us plan the right dose.")}>
+                  <input className={fieldClass} value={other} onChange={(e) => { setOther(e.target.value); setProductId(null); setHelping(false); }} placeholder={L("Jina lililo kwenye chupa au mfuko", "Name on the bottle or bag")} />
+                </Field>
+              ) : (
                 <>
-                  <Load q={products}>
-                    {() => shown.length === 0 ? <Note>{L("Bado hatujaorodhesha bidhaa hapa.", "No products listed here yet.")}</Note> : (
-                      <div className="flex flex-col gap-2">
-                        {shown.map((p: SprayProduct) => (
-                          <Choice key={p.id} on={productId === p.id} onClick={() => { setProductId(p.id); setOther(""); }} title={p.name}
-                            sub={`${L(p.treats, p.treatsEn || p.treats)}${p.waitDays ? `. ${L(`Siku ${p.waitDays} kabla ya kuvuna`, `${p.waitDays} days before harvest`)}` : ""}`}
-                            end={p.price ? <>{formatTZS(p.price)}<span className="block text-[12px] font-medium text-muted-foreground">{L("kwa ekari", "per acre")}</span></> : undefined} />
-                        ))}
-                      </div>
-                    )}
-                  </Load>
-                  <Field label={L("Haipo kwenye orodha?", "Not in the list?")}>
-                    <input className={fieldClass} value={other} onChange={(e) => { setOther(e.target.value); if (e.target.value) setProductId(null); }} placeholder={L("Jina lililo kwenye chupa au mfuko", "Name on the bottle or bag")} />
-                  </Field>
+                  <h3 className="mt-2 text-[17px] font-semibold">{L("Cha kupulizia", "What to spray")}</h3>
+                  {!helping && (
+                    <>
+                      <Load q={products}>
+                        {() => shown.length === 0 ? <Note>{L("Bado hatujaorodhesha bidhaa hapa.", "No products listed here yet.")}</Note> : (
+                          <div className="flex flex-col gap-2">
+                            {shown.map((p: SprayProduct) => (
+                              <ProductChoice key={p.id} image={p.image} name={p.name} on={productId === p.id} onClick={() => { setProductId(p.id); setOther(""); }}
+                                sub={`${L(p.treats, p.treatsEn || p.treats)}${p.waitDays ? `. ${L(`Siku ${p.waitDays} kabla ya kuvuna`, `${p.waitDays} days before harvest`)}` : ""}`}
+                                end={p.price ? <>{formatTZS(p.price)} <span className="text-[12px] font-medium text-muted-foreground">{L("kwa ekari", "per acre")}</span></> : undefined} />
+                            ))}
+                          </div>
+                        )}
+                      </Load>
+                      <Field label={L("Haipo kwenye orodha?", "Not in the list?")}>
+                        <input className={fieldClass} value={other} onChange={(e) => { setOther(e.target.value); if (e.target.value) setProductId(null); }} placeholder={L("Jina lililo kwenye chupa au mfuko", "Name on the bottle or bag")} />
+                      </Field>
+                    </>
+                  )}
+                  <Choice on={helping} onClick={() => { setHelping(!helping); setProductId(null); setOther(""); }} title={L("Mtaalamu wetu atakuchagulia", "Our expert will choose")} sub={L("Tunakupigia kabla hujalipa.", "We call you before you pay.")} />
+                  {helping && (
+                    <div className="flex flex-col gap-2">
+                      <h3 className="text-[15px] font-semibold">{L("Unaona nini kwenye mazao?", "What do you see?")}</h3>
+                      <Chips label={L("Dalili", "Signs")} value={sign} onChange={(v) => { setSign(v); setNotes(SIGNS.find((s) => s.v === v)?.sw ?? ""); }} options={SIGNS.map((s) => ({ v: s.v, label: L(s.sw, s.en) }))} />
+                    </div>
+                  )}
                 </>
               )}
-              <Choice on={helping} onClick={() => { setHelping(!helping); setProductId(null); setOther(""); }} title={L("Mtaalamu wetu atakuchagulia", "Our expert will choose")} sub={L("Tunakupigia kabla hujalipa.", "We call you before you pay.")} />
-              {helping && (
-                <div className="flex flex-col gap-2">
-                  <h3 className="text-[15px] font-semibold">{L("Unaona nini kwenye mazao?", "What do you see?")}</h3>
-                  <Chips label={L("Dalili", "Signs")} value={sign} onChange={(v) => { setSign(v); setNotes(SIGNS.find((s) => s.v === v)?.sw ?? ""); }} options={SIGNS.map((s) => ({ v: s.v, label: L(s.sw, s.en) }))} />
-                </div>
-              )}
-              <h3 className="mt-2 text-[17px] font-semibold">{L("Nani analeta bidhaa?", "Who brings the product?")}</h3>
-              <div className="flex flex-col gap-2">
-                <Choice on={bring === "agrimika"} onClick={() => setBring("agrimika")} title={L("Agrimika", "Agrimika")} sub={L("Bei ya bidhaa inaongezwa.", "Product price is added.")} />
-                <Choice on={bring === "have"} onClick={() => setBring("have")} title={L("Ninayo", "I have it")} sub={L("Iache kwenye chupa yenye lebo.", "Keep it in its labelled bottle.")} />
-                <Choice on={bring === "buy"} onClick={() => setBring("buy")} title={L("Nitainunua", "I will buy it")} />
-              </div>
             </div>
           )}
 
@@ -255,7 +266,7 @@ const Agiza = () => {
                   { k: L("Shamba", "Farm"), v: farm?.name ?? (spot.place || L("Kwenye ramani", "On the map")) },
                   { k: L("Ekari", "Acres"), v: num(acres) },
                   ...(crop ? [{ k: L("Zao", "Crop"), v: pick(CROPS, crop, lang) }] : []),
-                  ...(spray ? [{ k: L("Bidhaa", "Product"), v: shown.find((p) => p.id === productId)?.name || other || L("Mtaalamu atachagua", "Expert will choose") }] : []),
+                  ...(spray ? [{ k: L("Bidhaa", "Product"), v: shown.find((p) => p.id === productId)?.name || other || (bring !== "agrimika" ? L("Mteja analeta", "You bring it") : L("Mtaalamu atachagua", "Expert will choose")) }] : []),
                   { k: L("Siku", "Day"), v: day(date || groups.find((g) => g.id === groupId)?.day) },
                 ]} />
               </Card>
@@ -267,7 +278,6 @@ const Agiza = () => {
             </div>
           )}
 
-          {error && <Note tone="alert">{error}</Note>}
           <div className="sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center gap-3 bg-background/95 px-4 py-3 backdrop-blur md:bottom-0">
             {step >= 3 && plan.data && <span className="min-w-0 flex-1 text-lg font-bold tabular-nums">{formatTZS(plan.data.total)}</span>}
             {step < 4 ? <Button className="flex-1" onClick={next}>{L("Endelea", "Continue")}</Button>

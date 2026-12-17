@@ -264,6 +264,8 @@ class ServiceRequest(models.Model):
     pilot = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
                               related_name="flights")
     cancel_reason = models.CharField(max_length=160, blank=True)
+    cancelled_by = models.CharField(max_length=10, blank=True, help_text="farmer or team")
+    cancelled_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -291,6 +293,7 @@ class FarmReport(models.Model):
     # [{"k": "Soil pH", "v": "5.4", "level": "low" | "good" | "high" | ""}]
     results = models.JSONField(default=list, blank=True)
     meaning = models.TextField(blank=True)
+    advice = models.TextField(blank=True, help_text="What the farmer should do next")
     file = models.FileField(upload_to=report_path, storage=private_storage, blank=True, null=True)
     file_name = models.CharField(max_length=160, blank=True)
     image = models.ImageField(upload_to=report_path, storage=private_storage, blank=True, null=True, help_text="Map picture shown in My Farm")

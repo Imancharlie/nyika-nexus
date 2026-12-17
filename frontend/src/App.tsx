@@ -9,10 +9,11 @@ import { CartProvider } from "@/context/CartContext";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import { AppShell, GuestOnly, RequireStaff } from "@/components/RouteGuards";
 import Prompts from "@/app/Prompts";
+import WarnHost from "@/app/WarnHost";
 
 import Login from "@/pages/auth/Login";
 
-import Nyumbani from "@/pages/Nyumbani";
+import Nyumbani, { FarmerHome } from "@/pages/Nyumbani";
 import Huduma from "@/pages/Huduma";
 import AdminShell from "@/layouts/AppLayout";
 import Post from "@/pages/Post";
@@ -85,6 +86,7 @@ const App = () => (
             <Sonner position="top-center" />
             <BrowserRouter>
               <Prompts />
+              <WarnHost />
               <Suspense fallback={null}>
                 <Routes>
                   <Route path="/jisajili" element={<GuestOnly><Signup /></GuestOnly>} />
@@ -122,6 +124,7 @@ const App = () => (
 
                   <Route element={<AppShell />}>
                     <Route path="/" element={<Nyumbani />} />
+                    <Route path="/mkulima" element={<FarmerHome />} />
                     <Route path="/huduma" element={<Huduma />} />
                     <Route path="/huduma/:id" element={<Agiza />} />
                     <Route path="/kampeni/:id" element={<Kampeni />} />

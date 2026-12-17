@@ -30,6 +30,7 @@ router.register("sms-logs", views.SmsLogViewSet, basename="admin-sms-log")
 urlpatterns = [
     path("metrics/", views.MetricsView.as_view()),
     path("work/", views.WorkView.as_view()),
+    path("pictures/", views.PictureUploadView.as_view()),
     path("settings/", views.AppSettingsView.as_view()),
     path("regions/", views.RegionsView.as_view()),
     path("integrations/", views.IntegrationsView.as_view()),

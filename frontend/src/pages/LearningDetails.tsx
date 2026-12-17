@@ -11,6 +11,8 @@ import {
   PlayCircle,
 } from "lucide-react";
 import ImagePreview from "@/components/ImagePreview";
+import YouTube from "@/components/YouTube";
+import { youtubeId } from "@/lib/youtube";
 import PageHeader from "@/components/PageHeader";
 import LearningCard from "@/components/LearningCard";
 import QueryState from "@/components/QueryState";
@@ -91,17 +93,19 @@ const LearningDetails = () => {
       <p className="mt-2 text-[14px] text-muted-foreground">{L(article.description, article.descriptionEn)}</p>
 
       {article.image && (
-        <ImagePreview src={article.image} alt={article.title} className="mt-4 h-52 w-full rounded-2xl object-cover" />
+        <ImagePreview src={article.image} alt={article.title} className="-mx-4 mt-4 h-64 w-[calc(100%+2rem)] max-w-none rounded-none object-cover sm:mx-0 sm:h-80 sm:w-full sm:rounded-2xl" />
       )}
 
-      {article.videoUrl && (
+      {article.videoUrl && youtubeId(article.videoUrl) && <YouTube url={article.videoUrl} title={article.title} className="-mx-4 mt-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full sm:rounded-2xl" />}
+      {article.videoUrl && !youtubeId(article.videoUrl) && (
         <a href={article.videoUrl} target="_blank" rel="noreferrer" className="mt-4 flex min-h-14 items-center gap-3 rounded-[18px] bg-card px-4 font-semibold"><PlayCircle className="h-6 w-6 text-brand" /> {L("Tazama video", "Watch the video")}</a>
       )}
 
       <div className="mt-5 space-y-5">
-        {(lang === "en" && article.sectionsEn?.length ? article.sectionsEn : article.sections).map((section) => (
-          <section key={section.title}>
+        {(lang === "en" && article.sectionsEn?.length ? article.sectionsEn : article.sections).map((section, i) => (
+          <section key={`${i}-${section.title}`}>
             <h2 className="mb-1.5 text-[18px] font-semibold">{section.title}</h2>
+            {section.image && <ImagePreview src={section.image} alt={section.title} className="-mx-4 mb-3 h-auto max-h-[520px] w-[calc(100%+2rem)] max-w-none rounded-none object-cover sm:mx-0 sm:w-full sm:rounded-2xl" />}
             <p className="whitespace-pre-line text-[16px] leading-relaxed">
               {section.body}
             </p>

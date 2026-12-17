@@ -43,6 +43,7 @@ const Ripoti = () => {
                 </Card>
               )}
               {r.meaning && <Card className="flex flex-col gap-1"><h3 className="text-[17px] font-semibold">{L("Maana yake", "What it means")}</h3><p className="text-[15px] leading-relaxed">{r.meaning}</p></Card>}
+              {r.advice && <Card className="flex flex-col gap-1"><h3 className="text-[17px] font-semibold">{L("Nini cha kufanya", "What to do next")}</h3><p className="whitespace-pre-line text-[15px] leading-relaxed">{r.advice}</p></Card>}
               <DownloadButton r={r} />
               <ButtonLink look="soft" to="/mshauri"><MessageCircle className="h-5 w-5" /> {L("Uliza kuhusu ripoti hii", "Ask about this report")}</ButtonLink>
             </>

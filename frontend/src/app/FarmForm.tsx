@@ -5,6 +5,7 @@ import { CROPS, FERTILISERS, pick } from "@/lib/l";
 import { Back, Bars, Button, Chips, Field, Note, Stepper, fieldClass } from "./kit";
 import { LocationPicker, type Spot } from "./LocationPicker";
 import type { Farm } from "@/types";
+import { warn } from "@/lib/warn";
 
 const YEARS = [["Chini ya mwaka 1", "Under 1 year"], ["Miaka 1 hadi 3", "1 to 3 years"], ["Miaka 3 hadi 10", "3 to 10 years"], ["Zaidi ya miaka 10", "Over 10 years"]];
 
@@ -45,13 +46,13 @@ export const FarmForm = ({ skip, farm, loading, lang, L, onDone, save, remove }:
 
   const next = () => {
     setError("");
-    if (step === 1 && !spot.place.trim() && spot.lat == null) return setError(L("Tuambie shamba liko wapi.", "Tell us where the farm is."));
-    if (step === 2 && !name.trim()) return setError(L("Lipe shamba jina.", "Give the farm a name."));
-    if (step === 2 && crops.length === 0) return setError(L("Chagua zao moja au zaidi.", "Choose at least one crop."));
+    if (step === 1 && !spot.place.trim() && spot.lat == null) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map."));
+    if (step === 2 && !name.trim()) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Lipe shamba jina, mfano \"Shamba la bondeni\".", "Give the farm a name, for example \"Valley farm\"."));
+    if (step === 2 && crops.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Chagua zao moja au zaidi unalolima.", "Choose at least one crop you grow."));
     if (step < 3) return setStep(step + 1);
     save.mutate({ id: farm?.id, name: name.trim(), place: spot.place.trim(), lat: spot.lat, lng: spot.lng, acres, crops, fertilisers: ferts, years }, {
       onSuccess: (f) => { localStorage.removeItem(DRAFT); toast.success(L(`${name} limehifadhiwa.`, `${name} saved.`)); onDone(f); },
-      onError: (e) => setError(e instanceof ApiError ? e.message : L("Imeshindikana. Jaribu tena.", "It failed. Try again.")),
+      onError: (e) => warn(L("Shamba halijahifadhiwa", "The farm was not saved"), e instanceof ApiError ? e.message : L("Imeshindikana. Jaribu tena.", "It failed. Try again.")),
     });
   };
 

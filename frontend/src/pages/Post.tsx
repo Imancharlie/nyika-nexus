@@ -1,57 +1,35 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { PenSquare, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import PostCard from "@/components/PostCard";
-import QueryState from "@/components/QueryState";
 import { usePostActions, usePosts } from "@/hooks/useApi";
-import { useLanguage } from "@/i18n/LanguageContext";
+import { useL } from "@/lib/l";
+import { Load, Note, Title } from "@/app/kit";
+import TypingBar from "@/app/TypingBar";
 
 const Post = () => {
-  const { t } = useLanguage();
-  const { data: posts, isLoading, isError, refetch } = usePosts();
+  const { L } = useL();
+  const q = usePosts();
   const { like, save, comment } = usePostActions();
-
+  const phrases = useMemo(() => [
+    L("Shiriki picha ya shamba lako…", "Share a photo of your farm…"),
+    L("Uliza swali kwa wakulima wenzako…", "Ask other farmers a question…"),
+    L("Onyesha video ya kazi yako…", "Show a video of your work…"),
+  ], [L]);
   return (
-    <div className="space-y-4 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("post.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("post.sub")}</p>
-        </div>
-        <Link
-          to="/post/unda"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2.5 text-sm font-semibold text-primary-foreground"
-        >
-          <PenSquare className="h-4 w-4" /> {t("post.publish")}
-        </Link>
-      </div>
-
-      <Link
-        to="/vikundi"
-        className="flex items-center gap-3 rounded-2xl border border-border/70 bg-gradient-to-br from-chip to-card p-4"
-      >
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0E8F8F] text-white">
-          <Users className="h-5 w-5" />
-        </span>
-        <div className="flex-1">
-          <p className="font-semibold">{t("groups.title")}</p>
-          <p className="text-xs text-muted-foreground">{t("groups.sub")}</p>
-        </div>
-      </Link>
-
-      <QueryState isLoading={isLoading} isError={isError} onRetry={refetch}>
-        <div className="space-y-4">
-          {posts?.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onLike={() => like.mutate(post.id)}
-              onSave={() => save.mutate(post.id)}
-              onComment={(text) => comment.mutate({ id: post.id, text })}
-            />
-          ))}
-        </div>
-      </QueryState>
-    </div>
+    <>
+      <Title action={<Link to="/vikundi" className="flex min-h-12 items-center gap-2 rounded-full bg-brand px-5 text-[15px] font-bold text-white"><Users className="h-5 w-5" /> {L("Vikundi", "Groups")}</Link>}>{L("Jamii", "Community")}</Title>
+      <TypingBar to="/post/unda" phrases={phrases} />
+      <Load q={q}>
+        {(posts) => posts.length === 0 ? <Note>{L("Bado hakuna machapisho. Kuwa wa kwanza.", "No posts yet. Be the first.")}</Note> : (
+          <div className="flex flex-col gap-3 sm:gap-4">
+            {posts.map((post) => (
+              <PostCard key={post.id} post={post} onLike={() => like.mutate(post.id)} onSave={() => save.mutate(post.id)} onComment={(text) => comment.mutate({ id: post.id, text })} />
+            ))}
+          </div>
+        )}
+      </Load>
+    </>
   );
 };
 

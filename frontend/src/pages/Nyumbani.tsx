@@ -123,7 +123,7 @@ const Unfinished = () => {
   );
 };
 
-const FarmerHome = () => {
+export const FarmerHome = () => {
   const { user } = useAuth();
   const { lang, L } = useL();
   const camps = useCampaigns();

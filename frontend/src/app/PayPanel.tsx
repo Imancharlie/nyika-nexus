@@ -8,6 +8,7 @@ import { useL } from "@/lib/l";
 import { formatTZS } from "@/lib/utils";
 import { Button, Card, Choice, Field, Hint, Note, fieldClass } from "./kit";
 import type { ServiceRequest } from "@/types";
+import { warn } from "@/lib/warn";
 
 type Way = "mobile" | "lipa" | "bank";
 
@@ -82,7 +83,7 @@ export const PayPanel = ({ order, onPaid }: { order: ServiceRequest; onPaid: () 
   const submit = () => {
     setError("");
     const body = way === "mobile" ? { method: way, phone: normalizePhone(phone) ?? "" } : { method: way, code };
-    if (way === "mobile" && !body.phone) return setError(L("Namba ya simu si sahihi.", "That phone number is not valid."));
+    if (way === "mobile" && !body.phone) return warn(L("Namba si sahihi", "That number is not right"), L("Andika namba ya simu ya malipo, mfano 07XX XXX XXX.", "Type the phone number to pay from, like 07XX XXX XXX."));
     pay.mutate({ pk: order.pk, ...body } as never, {
       onSuccess: (r) => {
         if (r.gateway === "failed") return setError(L("Hatukuweza kutuma ombi. Jaribu tena.", "We could not send the request. Try again."));

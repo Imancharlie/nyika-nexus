@@ -11,6 +11,7 @@ import { cn, cropTypes } from "@/lib/utils";
 import { useConsultations, useCreateConsultation } from "@/hooks/useApi";
 import { ApiError } from "@/lib/api";
 import { useLanguage } from "@/i18n/LanguageContext";
+import { warn } from "@/lib/warn";
 
 const Consultation = () => {
   const { t } = useLanguage();
@@ -37,7 +38,7 @@ const Consultation = () => {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (problem.trim().length < 10) {
-      setError(t("cons.err_short"));
+      warn(t("cons.err_short"), t("cons.err_short"));
       return;
     }
     const body = new FormData();

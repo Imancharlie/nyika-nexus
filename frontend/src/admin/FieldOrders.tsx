@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { prettyPhone } from "@/lib/api";
 import { acreText, clock, num, useL, weekday } from "@/lib/l";
@@ -11,13 +11,15 @@ import type { ServiceRequest } from "@/types";
 
 type AdminOrder = ServiceRequest & { customer: { name: string; phone: string }; adminNotes: string; pilotName: string; sameDay: { code: string; acres: number; place: string }[] };
 
-const TABS = [["inasubiri", "Za kuthibitisha", "To confirm"], ["imethibitishwa", "Zinasubiri malipo", "Awaiting payment"], ["imepangwa", "Zimelipwa", "Paid"], ["inachakatwa", "Ripoti", "Reports"], ["imekamilika", "Zimekamilika", "Done"]] as const;
+const TABS = [["inasubiri", "Za kuthibitisha", "To confirm"], ["imethibitishwa", "Zinasubiri malipo", "Awaiting payment"], ["imepangwa", "Zimelipwa", "Paid"], ["inachakatwa", "Ripoti", "Reports"], ["imekamilika", "Zimekamilika", "Done"], ["imeghairiwa", "Zimeghairiwa", "Cancelled"]] as const;
 
 export const FieldOrders = () => {
   const { lang, L, day } = useL();
-  const [tab, setTab] = useState<string>("inasubiri");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<string>(TABS.some(([v]) => v === params.get("tab")) ? params.get("tab")! : "inasubiri");
   const q = useAdminList<AdminOrder>("/admin/service-requests/", { status: tab });
   const state = useOrderState();
+  const cancelLine = (o: AdminOrder) => `${o.cancelledBy === "team" ? L("Tuliighairi", "We cancelled it") : L("Mkulima ameighairi", "Cancelled by the farmer")}${o.cancelReason ? `: ${o.cancelReason}` : ""}`;
   return (
     <>
       <Back to="/admin" title={L("Oda", "Orders")} />
@@ -26,7 +28,7 @@ export const FieldOrders = () => {
         {(d) => d.results.length === 0 ? <Note>{L("Hakuna kitu hapa sasa.", "Nothing here now.")}</Note> : (
           <div className="flex flex-col gap-3">
             {d.results.map((o) => (
-              <Row key={o.pk} to={`/admin/oda/${o.pk}`} title={`${o.customer.name}, ${o.farmLocation}`} sub={`${L(o.packageName, o.packageNameEn)}, ${acreText(o.acres, lang)}. ${state(o).text}`} end={<span className="text-[13px] font-semibold">{day(o.preferredDate)}</span>} />
+              <Row key={o.pk} to={`/admin/oda/${o.pk}`} title={`${o.customer.name}, ${o.farmLocation}`} sub={`${L(o.packageName, o.packageNameEn)}, ${acreText(o.acres, lang)}. ${o.status === "imeghairiwa" ? cancelLine(o) : state(o).text}`} end={<span className="text-[13px] font-semibold">{day(o.preferredDate)}</span>} />
             ))}
           </div>
         )}
@@ -82,6 +84,13 @@ export const FieldOrder = () => {
               </div>
             </Card>
 
+            {o.status === "imeghairiwa" && (
+              <Note tone="alert">
+                {o.cancelledBy === "team" ? L("Tuliighairi oda hii.", "We cancelled this order.") : L("Mkulima ameighairi oda hii.", "The farmer cancelled this order.")}
+                {o.cancelledAt ? ` ${day(o.cancelledAt)}.` : ""} {o.cancelReason ? `${L("Sababu", "Reason")}: ${o.cancelReason}` : L("Hakutoa sababu.", "No reason given.")}
+                {o.paidAt && ` ${L("Ilikuwa imeshalipwa. Panga kurudisha pesa.", "It was already paid. Arrange a refund.")}`}
+              </Note>
+            )}
             {o.sameDay.length > 0 && <Note tone="amber">{L("Siku hiyo kuna kazi nyingine", "Other work that day")}: {o.sameDay.map((s) => `${s.code} (${s.acres})`).join(", ")}</Note>}
 
             {open && (

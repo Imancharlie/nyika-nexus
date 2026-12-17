@@ -346,3 +346,71 @@ class WebsiteTests(Base):
         call_command("setup_app", stdout=io.StringIO())
         self.assertEqual(APIClient().get("/api/site/").data["numbers"],
                          {"customers": 60, "acres": None, "regions": None, "hours": "", "hoursEn": ""})
+
+
+class FieldFeatureTests(Base):
+    def png(self, name="a.png"):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), "green").save(buf, "PNG")
+        return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+    @mock.patch("farm.places.requests.get")
+    def test_place_search_gives_short_names_and_never_breaks_the_form(self, get):
+        get.return_value.json.return_value = [{"place_id": 7, "lat": "-6.8", "lon": "37.66", "name": "Mahenge",
+                                               "address": {"village": "Mahenge", "state_district": "Morogoro Rural", "state": "Morogoro"}}]
+        r = self.api.get("/api/places/", {"q": "Mahenge"})
+        self.assertEqual(r.data[0]["name"], "Mahenge")
+        self.assertEqual(r.data[0]["lat"], -6.8)
+        self.assertIn("Morogoro", r.data[0]["line"])
+        self.assertEqual(self.api.get("/api/places/", {"q": "ma"}).data, [])  # too short, nothing is asked
+        import requests
+        get.side_effect = requests.ConnectionError()
+        self.assertEqual(self.api.get("/api/places/", {"q": "Dumila Kilosa"}).data, [])  # search is down: type it yourself
+        self.assertEqual(self.client.get("/api/places/", {"q": "Mahenge"}).status_code, 401)
+
+    def test_own_product_is_never_required_but_ours_is(self):
+        body = {"packageId": "wadudu-magonjwa", "farmLocation": "Dumila", "acres": 3, "cropType": "Mahindi", "bring": "have",
+                "preferredDate": str(self.day)}
+        self.assertEqual(self.api.post("/api/service-requests/", body, format="json").status_code, 201)
+        self.assertEqual(self.api.post("/api/service-requests/", {**body, "bring": "agrimika"}, format="json").status_code, 400)
+
+    def test_team_sees_who_cancelled_and_why(self):
+        order = self.order()
+        self.assertEqual(self.api.post(f"/api/service-requests/{order.pk}/cancel/", {"reason": "Mvua kubwa"}, format="json").status_code, 200)
+        listed = self.admin.get("/api/admin/service-requests/", {"status": "imeghairiwa"}).data
+        rows = listed["results"] if isinstance(listed, dict) else listed
+        self.assertEqual([r["pk"] for r in rows], [order.pk])
+        self.assertEqual((rows[0]["cancelledBy"], rows[0]["cancelReason"]), ("farmer", "Mvua kubwa"))
+        work = self.admin.get("/api/admin/work/").data
+        self.assertEqual((work["cancelled"], work["farmers"] >= 2, work["activeOrders"]), (1, True, 0))
+
+    def test_report_goes_to_a_chosen_farmer_with_advice(self):
+        r = self.admin.post("/api/admin/reports/", {"kind": "health", "title": "Mahindi", "meaning": "Viwavi kidogo", "advice": "Nyunyizia wiki hii",
+                                                    "userId": self.farmer.pk, "results": json.dumps([{"k": "Tatizo", "v": "Viwavi"}])})
+        self.assertEqual(r.status_code, 201, r.content)
+        mine = self.api.get("/api/reports/").data
+        rows = mine["results"] if isinstance(mine, dict) else mine
+        self.assertEqual(rows[0]["advice"], "Nyunyizia wiki hii")
+        self.assertEqual(self.admin.post("/api/admin/reports/", {"kind": "soil", "title": "x"}).status_code, 400)  # no farmer
+
+    def test_spray_product_picture_and_article_picture(self):
+        r = self.admin.patch(f"/api/admin/spray-products/{self.product.pk}/", {"imageFile": self.png()}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.data["image"])
+        up = self.admin.post("/api/admin/pictures/", {"image": self.png("b.png")}, format="multipart")
+        self.assertEqual(up.status_code, 200, up.content)
+        self.assertIn("/media/articles/inside/", up.data["url"])
+        bad = self.admin.post("/api/admin/pictures/", {"image": SimpleUploadedFile("x.png", b"not a picture")}, format="multipart")
+        self.assertEqual(bad.status_code, 400)
+        self.assertEqual(self.api.post("/api/admin/pictures/", {"image": self.png()}, format="multipart").status_code, 403)
+
+    def test_post_with_a_youtube_link(self):
+        ok = self.api.post("/api/posts/", {"text": "", "videoUrl": "https://youtu.be/dQw4w9WgXcQ?t=5"}, format="json")
+        self.assertEqual(ok.status_code, 201, ok.content)
+        self.assertEqual(ok.data["videoUrl"], "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        self.assertEqual(self.api.post("/api/posts/", {"text": "x", "videoUrl": "https://example.com/v"}, format="json").status_code, 400)
+        self.assertEqual(self.api.post("/api/posts/", {"text": ""}, format="json").status_code, 400)
+
+    def test_nobody_changes_their_own_role(self):
+        r = self.admin.patch(f"/api/admin/users/{self.boss.pk}/", {"isStaff": True, "role": "pilot"}, format="json")
+        self.assertEqual(r.status_code, 400)

@@ -1,4 +1,4 @@
-import { BarChart3, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Smartphone, BarChart3, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useL } from "@/lib/l";
 import { useWork } from "./AdminHome";
@@ -24,6 +24,7 @@ export const useManageMenu = () => {
       { to: "/admin/support", icon: <LifeBuoy />, sw: "Msaada", en: "Support", end: n(w?.tickets), show: true },
     ] },
     { title: L("Wanachoona wakulima", "What farmers see"), rows: [
+      { to: "/mkulima", icon: <Smartphone />, sw: "Programu ya wakulima", en: "Farmer app", sub: ["Tazama kama mkulima anavyoona", "See what a farmer sees"], show: true },
       { to: "/huduma", icon: <ClipboardList />, sw: "Huduma", en: "Services", sub: ["Majina, bei, onyesha au ficha", "Names, prices, show or hide"], show: manager },
       { to: "/admin/dawa", icon: <Pill />, sw: "Bidhaa za kunyunyizia", en: "Spray products", sub: ["Tunachoweza kunyunyizia", "What we can spray"], show: content },
       { to: "/jifunze", icon: <BookOpen />, sw: "Makala", en: "Articles", sub: ["Andika au pakia kwenye Agrilearn", "Write or upload to Agrilearn"], show: content },

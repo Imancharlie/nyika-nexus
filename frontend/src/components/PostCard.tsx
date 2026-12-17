@@ -14,6 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import ImagePreview from "@/components/ImagePreview";
+import YouTube from "@/components/YouTube";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,7 +63,7 @@ const PostVideo = ({ src }: { src: string }) => {
   };
 
   return (
-    <div className="relative mx-4 mb-3 overflow-hidden rounded-2xl bg-[#03160d]">
+    <div className="relative mb-3 overflow-hidden bg-[#03160d] sm:mx-4 sm:rounded-2xl">
       <video
         ref={videoRef}
         src={src}
@@ -159,7 +160,7 @@ const PostCard = ({ post, onLike, onSave, onComment }: PostCardProps) => {
   };
 
   return (
-    <article className="rounded-2xl border border-border/70 bg-card">
+    <article className="-mx-4 border-y border-border/70 bg-card sm:mx-0 sm:rounded-2xl sm:border">
       <div className="flex items-center justify-between gap-2 p-4 pb-3">
         <Link to={profileTo} className="flex items-center gap-3">
           <Avatar className="h-10 w-10 border">
@@ -214,9 +215,10 @@ const PostCard = ({ post, onLike, onSave, onComment }: PostCardProps) => {
       </p>
 
       {post.image && (
-        <ImagePreview src={post.image} className="max-h-96 w-full object-cover" />
+        <ImagePreview src={post.image} className="max-h-[560px] w-full object-cover" />
       )}
       {post.video && <PostVideo src={post.video} />}
+      {post.videoUrl && <YouTube url={post.videoUrl} className="mb-3 sm:mx-4 sm:w-[calc(100%-2rem)] sm:rounded-2xl" />}
 
       <div className="flex items-center gap-1 border-t px-2 py-1.5">
         <button

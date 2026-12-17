@@ -1,5 +1,7 @@
+import secrets
 from datetime import date, timedelta
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Count, F, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
@@ -168,6 +170,9 @@ class UserAdminViewSet(ManagerMixin, mixins.ListModelMixin, mixins.RetrieveModel
         if serializer.instance == self.request.user and (
                 serializer.validated_data.get("is_staff") is False or serializer.validated_data.get("is_active") is False):
             raise ValidationError({"detail": "Huwezi kujiondolea ruhusa zako mwenyewe."})
+        if serializer.instance == self.request.user and "role" in serializer.validated_data \
+                and serializer.validated_data["role"] != serializer.instance.role:
+            raise ValidationError({"detail": "Huwezi kubadilisha jukumu lako mwenyewe."})
         serializer.save()
 
 
@@ -542,6 +547,28 @@ class AppSettingsView(ManagerMixin, APIView):
         return self.get(request)
 
 
+class PictureUploadView(ManagerMixin, APIView):
+    """A picture for the inside of an article. Returns the address to put in the text."""
+
+    write_roles = ("manager", "agronomist")
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        from django.core.files.storage import default_storage
+        from rest_framework import serializers as drf
+
+        field = drf.ImageField()
+        try:
+            image = field.run_validation(request.FILES.get("image"))
+        except (drf.ValidationError, DjangoValidationError):
+            raise ValidationError({"image": "Tuma picha (jpg, png au webp)."})
+        if image.size > 8 * 1024 * 1024:
+            raise ValidationError({"image": "Picha isizidi MB 8."})
+        ext = (image.name.rsplit(".", 1)[-1] if "." in image.name else "jpg").lower()[:5]
+        name = default_storage.save(f"articles/inside/{timezone.now():%Y%m}/{secrets.token_hex(8)}.{ext}", image)
+        return Response({"url": default_storage.url(name)})
+
+
 class WorkView(StaffMixin, APIView):
     """Today's work, for the admin home screen and the small numbers in Manage."""
 
@@ -560,7 +587,17 @@ class WorkView(StaffMixin, APIView):
         for kind in ("payment", "sms", "ai"):
             if not IntegrationSetting.get(kind).is_ready:
                 setup.append(kind)
+        if not User.objects.filter(is_staff=True, role__in=["agronomist", "pilot"]).exists():
+            setup.append("team")
+        if not Article.objects.filter(published=True).exists():
+            setup.append("articles")
+        week = timezone.now() - timedelta(days=14)
+        active = ServiceRequest.objects.exclude(status__in=["imekamilika", "imeghairiwa"])
         return Response({
+            "farmers": User.objects.filter(is_staff=False).count(),
+            "activeOrders": active.count(),
+            "plannedAcres": round(sum(active.filter(status="imepangwa").values_list("acres", flat=True)), 1),
+            "cancelled": ServiceRequest.objects.filter(status="imeghairiwa", cancelled_at__gte=week).count(),
             "orders": ServiceRequest.objects.filter(status="inasubiri").count(),
             "payments": Payment.objects.filter(status="inasubiri").exclude(method="mobile").count()
             + Order.objects.filter(payment_status="inasubiri", status="imepokelewa").count(),
