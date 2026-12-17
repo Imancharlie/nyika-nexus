@@ -39,6 +39,22 @@ export const CampaignSlide = ({ c, i = 0, to, tall, hidden, children }: { c: Cam
   );
 };
 
+/** Fills the place of the campaigns while none is planned. */
+export const HeroSlide = ({ to, src, srcSet, pos = "50% 50%", title, line, action, hidden }: { to: string; src?: string | null; srcSet?: string; pos?: string; title: string; line: string; action: string; hidden?: boolean }) => {
+  const [bad, setBad] = useState(false);
+  return (
+    <Link to={to} tabIndex={hidden ? -1 : undefined} aria-hidden={hidden} className="relative block h-[230px] w-full overflow-hidden rounded-[20px] bg-brand-deep text-white md:h-[300px]">
+      <img src={!src || bad ? "/photos/field.webp" : src} srcSet={bad ? undefined : srcSet} sizes="(min-width: 1024px) 960px, 100vw" alt="" onError={() => setBad(true)} style={{ objectPosition: pos }} className="absolute inset-0 h-full w-full object-cover" />
+      <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/0" />
+      <span className="absolute inset-x-4 bottom-4 flex flex-col items-start md:inset-x-6 md:bottom-6">
+        <span className="max-w-[18ch] text-[24px] font-semibold leading-[1.12] tracking-tight md:text-[32px]">{title}</span>
+        <span className="mt-1 line-clamp-2 max-w-[46ch] text-[13.5px] leading-snug text-white/85 md:text-[15px]">{line}</span>
+        <span className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-[14px] font-bold text-ink">{action} <ChevronRight className="h-4 w-4" /></span>
+      </span>
+    </Link>
+  );
+};
+
 /** A slideshow that stops when touched, hovered, focused or paused, and when the user prefers less motion. */
 export const Slides = ({ children, label, every = 6000 }: { children: ((hidden: boolean) => ReactNode)[]; label: string; every?: number }) => {
   const { L } = useL();

@@ -10,6 +10,7 @@ import { Face, Photo } from "@/app/kit";
 import { Countdown } from "@/app/campaigns";
 import { DroneIcon, ServiceIcon } from "@/app/icons";
 import Contact from "@/site/Contact";
+import Dots from "@/site/Dots";
 import { Zoom } from "@/site/Lightbox";
 import { Reveal, useReveal } from "@/site/Reveal";
 import { COMPANY, PARTNERS, TAGLINE, faq } from "@/site/company";
@@ -133,7 +134,8 @@ const ServiceCard = ({ s, i }: { s: ServicePackage; i: number }) => {
   return (
     <li>
       <Reveal from={i % 2 ? "right" : "left"} delay={(i % 2) * 80} className="h-full">
-      <Link to={`/huduma/${s.id}`} className="group flex h-full flex-col gap-5 rounded-[26px] bg-card p-6 transition-shadow hover:shadow-lg sm:p-7">
+      <Link to={`/huduma/${s.id}`} className="group relative isolate flex h-full flex-col gap-5 overflow-hidden rounded-[26px] bg-card p-6 transition-shadow hover:shadow-lg sm:p-7">
+        <Dots />
         <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-tint text-brand [&>svg]:h-7 [&>svg]:w-7"><ServiceIcon kind={s.kind} use={s.use} /></span>
         <span className="flex-1">
           <span className="block text-[22px] font-semibold leading-snug tracking-tight">{L(s.name, s.nameEn || s.name)}</span>
@@ -173,7 +175,8 @@ const Logos = () => {
 const Honour = ({ Icon, year, title, line, i }: { Icon: typeof Trophy; year: string; title: string; line: string; i: number }) => {
   const r = useReveal(i % 2 ? "right" : "left", (i % 3) * 90);
   return (
-    <li ref={r.ref} style={r.style} className={cn("flex flex-col gap-5 rounded-[26px] border border-white/20 bg-white/10 p-6 backdrop-blur-md", r.className)}>
+    <li ref={r.ref} style={r.style} className={cn("relative isolate flex flex-col gap-5 overflow-hidden rounded-[26px] border border-white/20 bg-white/10 p-6 backdrop-blur-md", r.className)}>
+      <Dots className="text-white opacity-40" />
       <span className="flex items-center justify-between"><span className="grid h-14 w-14 place-items-center rounded-full bg-lime text-brand-deep"><Icon className="h-7 w-7" strokeWidth={1.8} /></span><span className="text-[34px] font-light leading-none tracking-tight text-lime tabular-nums">{year}</span></span>
       <span><span className="block text-[22px] font-semibold tracking-tight">{title}</span><span className="mt-1.5 block text-[14.5px] leading-relaxed text-white/80">{line}</span></span>
     </li>
@@ -351,7 +354,8 @@ const Landing = () => {
             <h2 className={cn(big, "mb-9")}>{L("Wateja wetu wanasema", "What our customers say")}</h2>
             <ul className={cn("grid gap-4", quotes.length > 1 && "md:grid-cols-2", quotes.length > 2 && "lg:grid-cols-3")}>
               {quotes.map((t) => (
-                <li key={t.id}><figure className="flex h-full flex-col justify-between gap-8 rounded-[24px] bg-card p-7">
+                <li key={t.id}><figure className="relative isolate flex h-full flex-col justify-between gap-8 overflow-hidden rounded-[24px] bg-card p-7">
+                  <Dots />
                   <blockquote className={cn("leading-relaxed", quotes.length === 1 ? "text-[clamp(22px,2.6vw,32px)] tracking-tight" : "text-[18px]")}>{L(`“${t.text}”`, `“${t.textEn || t.text}”`)}</blockquote>
                   <figcaption className="flex items-center gap-3"><Face src={t.photo ?? undefined} name={t.name} className="bg-brand-tint" /><span><span className="block font-semibold">{t.name}</span><span className="block text-[13px] text-muted-foreground">{t.about}</span></span></figcaption>
                 </figure></li>

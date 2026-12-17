@@ -1,3 +1,4 @@
+import Dots from "./Dots";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { Field, fieldClass } from "@/app/kit";
@@ -32,7 +33,8 @@ const Contact = ({ site, phone }: { site?: Site; phone: string }) => {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
-      <Reveal from="left"><form onSubmit={send} className="flex flex-col gap-4 rounded-[28px] bg-card p-[clamp(22px,3vw,40px)]">
+      <Reveal from="left"><form onSubmit={send} className="relative isolate flex flex-col gap-4 overflow-hidden rounded-[28px] bg-card p-[clamp(22px,3vw,40px)]">
+        <Dots />
         <h3 className="text-[24px] font-medium tracking-tight">{L("Tuandikie ujumbe", "Send us a message")}</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={L("Jina lako", "Your name")}><input required autoComplete="name" maxLength={80} className={fieldClass} value={f.name} onChange={set("name")} /></Field>

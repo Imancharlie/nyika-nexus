@@ -75,28 +75,30 @@ const AppLayout = () => {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-xl focus:bg-ink focus:px-4 focus:py-3 focus:text-white">
         {L("Ruka hadi maudhui", "Skip to content")}
       </a>
-      <header className={cn("mx-auto w-full max-w-5xl items-center gap-2 px-4 pt-[calc(1rem+env(safe-area-inset-top))]", "justify-end lg:px-8", main ? "flex" : "hidden lg:flex")}>
-        <Link to="/" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 lg:hidden">
-          <img src="/brand/mark-color.png" alt="" className="h-8 w-auto" />
-          <span className="text-[21px] font-bold tracking-tight">Agrimika</span>
-        </Link>
-        <button type="button" lang={other} onClick={switchLang} aria-label={other === "en" ? "Switch to English" : "Badili kwa Kiswahili"} className="min-h-12 min-w-11 text-sm font-bold text-brand">
-          {other.toUpperCase()}
-        </button>
-        <Link to="/taarifa" className={iconBtn} aria-label={unread ? L(`Taarifa, ${unread} mpya`, `Notifications, ${unread} new`) : L("Taarifa", "Notifications")}>
-          <Bell className="h-[22px] w-[22px]" strokeWidth={1.7} />
-          {unread > 0 && (
-            <span aria-hidden="true" className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-background bg-alert px-0.5 text-[10px] font-bold leading-none text-white">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </Link>
-        <Link to="/wasifu" aria-label={L("Akaunti yangu", "My account")} className="rounded-full">
-          <Face src={user.avatar} name={user.fullName || user.username} />
-        </Link>
+      <header className={cn("sticky top-0 z-30 bg-background/95 backdrop-blur", !main && "hidden lg:block")}>
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-end gap-2 px-4 pb-2 pt-[calc(.5rem+env(safe-area-inset-top))] lg:px-8 lg:pt-3">
+          <Link to="/" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 lg:hidden">
+            <img src="/brand/mark-color.png" alt="" className="h-8 w-auto" />
+            <span className="text-[21px] font-bold tracking-tight">Agrimika</span>
+          </Link>
+          <button type="button" lang={other} onClick={switchLang} aria-label={other === "en" ? "Switch to English" : "Badili kwa Kiswahili"} className="min-h-12 min-w-11 text-sm font-bold text-brand">
+            {other.toUpperCase()}
+          </button>
+          <Link to="/taarifa" className={iconBtn} aria-label={unread ? L(`Taarifa, ${unread} mpya`, `Notifications, ${unread} new`) : L("Taarifa", "Notifications")}>
+            <Bell className="h-[22px] w-[22px]" strokeWidth={1.7} />
+            {unread > 0 && (
+              <span aria-hidden="true" className="absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-background bg-alert px-0.5 text-[10px] font-bold leading-none text-white">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
+          </Link>
+          <Link to="/wasifu" aria-label={L("Akaunti yangu", "My account")} className="rounded-full">
+            <Face src={user.avatar} name={user.fullName || user.username} />
+          </Link>
+        </div>
       </header>
 
-      <main id="main" className={cn("mx-auto flex w-full max-w-5xl flex-col gap-3.5 px-4 lg:px-8 [&>*]:min-w-0 pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-16", main ? "pt-3" : "pt-[calc(.75rem+env(safe-area-inset-top))] lg:pt-4")}>
+      <main id="main" className={cn("mx-auto flex w-full max-w-5xl flex-col gap-3.5 px-4 lg:px-8 [&>*]:min-w-0 pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-16", main ? "pt-2" : "pt-[calc(.75rem+env(safe-area-inset-top))] lg:pt-4")}>
         <Suspense fallback={<Loading />}><Outlet /></Suspense>
       </main>
 

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { Pause, Play } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useArticles, useCategories } from "@/hooks/useApi";
 import { useCampaigns, useFarms } from "@/hooks/useField";
@@ -9,7 +9,7 @@ import { acreText, useL, num } from "@/lib/l";
 import { Bars, ButtonLink, Card, H2, Loading, Photo, Row, Title } from "@/app/kit";
 import { OrderCard } from "@/app/orders";
 import { readDraft } from "@/app/FarmForm";
-import { CampaignSlide, Slides } from "@/app/campaigns";
+import { CampaignSlide, HeroSlide, Slides } from "@/app/campaigns";
 import { DroneIcon } from "@/app/icons";
 
 const AdminHome = lazy(() => import("@/admin/AdminHome"));
@@ -19,37 +19,91 @@ const greeting = (L: (a: string, b: string) => string) => {
   return h < 12 ? L("Habari za asubuhi", "Good morning") : h < 17 ? L("Habari za mchana", "Good afternoon") : L("Habari za jioni", "Good evening");
 };
 
+/** From the start of one card to the start of the next. */
+const stepOf = (el: HTMLElement) => {
+  const [a, b] = Array.from(el.children) as HTMLElement[];
+  return a && b ? b.offsetLeft - a.offsetLeft : 1;
+};
+const slideTo = (el: HTMLElement | null, i: number) => el?.scrollTo({ left: i * stepOf(el), behavior: "smooth" });
+
+/** Articles in a row that slides sideways. It moves by itself until the farmer moves it. */
 const Learn = () => {
   const { L } = useL();
   const { data: articles = [] } = useArticles();
   const { data: cats = [] } = useCategories();
+  const row = useRef<HTMLUListElement>(null);
   const [at, setAt] = useState(0);
-  const [on, setOn] = useState(true);
-  const list = articles.slice(0, 4);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const [auto, setAuto] = useState(() => !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const list = articles.slice(0, 6);
+  const n = list.length;
+
+  const go = (i: number) => slideTo(row.current, i);
+  const look = () => {
+    const el = row.current;
+    if (!el) return;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setEdge({ start: el.scrollLeft < 4, end });
+    setAt(Math.min(n - 1, Math.round(el.scrollLeft / stepOf(el))));
+  };
   useEffect(() => {
-    if (!on || list.length < 2 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setTimeout(() => setAt((i) => (i + 1) % list.length), 7000);
+    if (!auto || n < 2) return;
+    const t = window.setTimeout(() => slideTo(row.current, edge.end ? 0 : at + 1), 5000);
     return () => window.clearTimeout(t);
-  }, [at, on, list.length]);
-  if (!list.length) return null;
-  const a = list[at] ?? list[0];
+  }, [at, auto, n, edge.end]);
+
+  if (!n) return null;
+  const stop = () => setAuto(false);
+  const arrow = "grid h-11 w-11 place-items-center rounded-full bg-card text-ink transition-opacity disabled:opacity-35";
   return (
-    <>
-      <div className="mt-2 flex min-h-11 items-center justify-between">
+    <section aria-label={L("Kutoka Agrilearn", "From Agrilearn")}>
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-2">
         <h2 className="text-[17px] font-semibold">{L("Kutoka Agrilearn", "From Agrilearn")}</h2>
-        <button type="button" onClick={() => setOn((v) => !v)} aria-label={on ? L("Simamisha", "Pause") : L("Endelea", "Play")} className="grid h-11 w-11 place-items-center text-muted-foreground">
-          {on ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
-        </button>
-      </div>
-      <Link to={`/jifunze/${a.id}`} className="flex flex-col rounded-[18px] bg-card p-1.5">
-        <Photo src={a.image} fallback="/photos/field.webp" className="h-[170px] w-full rounded-[14px]" />
-        <span className="flex flex-col gap-1 px-2.5 pb-2 pt-3.5">
-          <span className="text-lg font-semibold leading-snug tracking-tight">{L(a.title, a.titleEn)}</span>
-          <span className="text-[13px] text-muted-foreground">{cats.find((c) => c.id === a.categoryId)?.name}, {L(`dakika ${a.readTime} kusoma`, `${a.readTime} min read`)}</span>
+        <span className="flex items-center gap-2">
+          <Link to="/jifunze" className="flex min-h-11 items-center text-[14px] font-bold text-brand">{L("Tazama zote", "See all")}</Link>
+          <button type="button" disabled={edge.start} onClick={() => { stop(); go(at - 1); }} aria-label={L("Makala zilizopita", "Previous articles")} className={`${arrow} hidden lg:grid`}><ChevronLeft className="h-5 w-5" /></button>
+          <button type="button" disabled={edge.end} onClick={() => { stop(); go(at + 1); }} aria-label={L("Makala zinazofuata", "Next articles")} className={`${arrow} hidden lg:grid`}><ChevronRight className="h-5 w-5" /></button>
         </span>
-      </Link>
-    </>
+      </div>
+      <ul ref={row} onScroll={look} onTouchStart={stop} onWheel={stop} onPointerDown={stop} onFocus={stop}
+        className="-mx-4 mt-1.5 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:scroll-px-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+        {list.map((a) => (
+          <li key={a.id} className="w-[82%] max-w-[320px] shrink-0 snap-start">
+            <Link to={`/jifunze/${a.id}`} className="flex h-full flex-col rounded-[18px] bg-card p-1.5">
+              <Photo src={a.image} fallback="/photos/field.webp" className="h-[170px] w-full rounded-[14px]" />
+              <span className="flex flex-col gap-1 px-2.5 pb-2 pt-3.5">
+                <span className="text-lg font-semibold leading-snug tracking-tight">{L(a.title, a.titleEn)}</span>
+                <span className="text-[13px] text-muted-foreground">{cats.find((c) => c.id === a.categoryId)?.name}, {L(`dakika ${a.readTime} kusoma`, `${a.readTime} min read`)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {n > 1 && (
+        <div aria-hidden="true" className="mt-3 flex justify-center gap-1.5 lg:hidden">
+          {list.map((a, i) => <span key={a.id} className={`h-2 rounded-full transition-all ${i === (edge.end ? n - 1 : at) ? "w-5 bg-brand" : "w-2 bg-[#AEB4B7]"}`} />)}
+        </div>
+      )}
+    </section>
   );
+};
+
+const HERO_ARTICLE = "kupanda-mahindi-sahihi";
+
+/** Shown under the greeting while there is no campaign to announce. */
+const Hero = () => {
+  const { L } = useL();
+  const { data: articles = [] } = useArticles();
+  const a = articles.find((x) => x.id === HERO_ARTICLE) ?? articles[0];
+  const slides = [
+    (hidden: boolean) => (
+      <HeroSlide hidden={hidden} to="/huduma" src="/photos/drone.webp" srcSet="/photos/drone-800.webp 800w, /photos/drone.webp 1600w" pos="50% 35%"
+        title={L("Mazao yenye afya, kwa nguvu ya droni", "Healthy crops, powered by drones")}
+        line={L("Tunanyunyizia dawa na mbolea shambani kwako.", "We spray pesticide and fertiliser on your farm.")} action={L("Tazama huduma", "See services")} />
+    ),
+  ];
+  if (a) slides.push((hidden) => <HeroSlide hidden={hidden} to={`/jifunze/${a.id}`} src={a.image} title={L(a.title, a.titleEn)} line={L(a.description, a.descriptionEn)} action={L("Soma makala", "Read article")} />);
+  return <Slides label={L("Karibu Agrimika", "Welcome to Agrimika")}>{slides}</Slides>;
 };
 
 /** The farm steps were skipped or left half way: say so, and show how far the farmer got. */
@@ -83,7 +137,7 @@ const FarmerHome = () => {
     <>
       <Title>{greeting(L)}, {user?.firstName || user?.username}</Title>
 
-      {camps.data && camps.data.length > 0 && (
+      {camps.isLoading ? <div aria-hidden="true" className="h-[230px] rounded-[20px] bg-card md:h-[300px]" /> : !camps.data?.length ? <Hero /> : (
         <Slides label={L("Kampeni", "Campaigns")}>
           {camps.data.map((c, i) => (hidden: boolean) => <CampaignSlide key={c.id} c={c} i={i} hidden={hidden} to={`/kampeni/${c.id}`} />)}
         </Slides>
