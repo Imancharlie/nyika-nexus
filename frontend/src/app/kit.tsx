@@ -204,8 +204,8 @@ export const Stepper = ({ value, onChange, min = 1, max = 100000, step = 1, word
 export const fieldClass =
   "min-h-[52px] w-full rounded-2xl border border-input bg-card px-4 text-base text-ink outline-none placeholder:text-muted-foreground focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:bg-inset";
 
-export const Field = ({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string; children: ReactNode }) => (
-  <label className="flex flex-col gap-1.5">
+export const Field = ({ label, hint, error, children, name }: { label: string; hint?: ReactNode; error?: string; children: ReactNode; name?: string }) => (
+  <label data-field={name} className="flex flex-col gap-1.5">
     <span className="text-[15px] font-semibold">{label}</span>
     {children}
     {error ? <span role="alert" className="text-[13px] font-semibold text-alert">{error}</span>

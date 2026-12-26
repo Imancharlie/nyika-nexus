@@ -53,7 +53,7 @@ const Products = () => {
       <>
         <Back to="/admin/dawa" title={edit.id ? edit.name : L("Bidhaa mpya", "New product")} onClick={() => { setEdit(null); setFile(null); }} />
         <ProductImage current={preview || edit.image} onPick={setFile} onClear={() => { setFile(null); setEdit({ ...edit, image: null }); }} />
-        <Field label={L("Jina kwenye chupa", "Name on the bottle")}><input className={fieldClass} value={edit.name} onChange={set("name")} /></Field>
+        <Field name="name" label={L("Jina kwenye chupa", "Name on the bottle")}><input className={fieldClass} value={edit.name} onChange={set("name")} /></Field>
         <Chips label={L("Matumizi", "Use")} value={edit.use} onChange={(v: string) => setEdit({ ...edit, use: v })} options={[{ v: "pest", label: L("Wadudu na magonjwa", "Pests and disease") }, { v: "feed", label: L("Mbolea", "Fertiliser") }]} />
         <Field label={L("Inatibu nini (Kiswahili)", "Treats (Swahili)")}><input className={fieldClass} value={edit.treats} onChange={set("treats")} /></Field>
         <Field label={L("Inatibu nini (English)", "Treats (English)")}><input className={fieldClass} value={edit.treatsEn} onChange={set("treatsEn")} /></Field>
@@ -63,7 +63,7 @@ const Products = () => {
         <Field label={L("Namba ya usajili (TPHPA)", "Registration number (TPHPA)")}><input className={fieldClass} value={edit.registration} onChange={set("registration")} /></Field>
         <Field label={L("Siku kabla ya kuvuna", "Days before harvest")}><input inputMode="numeric" className={fieldClass} value={edit.waitDays ?? ""} onChange={(e) => setEdit({ ...edit, waitDays: e.target.value ? Number(e.target.value) : null })} /></Field>
         <Chips label={L("Hali", "State")} value={edit.active ? "on" : "off"} onChange={(v: string) => setEdit({ ...edit, active: v === "on" })} options={[{ v: "on", label: L("Inaonekana", "Shown") }, { v: "off", label: L("Imefichwa", "Hidden") }]} />
-        <Button busy={save.isPending} onClick={() => edit.name.trim() ? save.mutate(edit, { onSuccess: () => { setEdit(null); setFile(null); } }) : warn(L("Jina linakosekana", "The name is missing"), L("Andika jina la bidhaa kama lilivyo kwenye chupa.", "Type the product name as it is on the bottle."))}>{L("Hifadhi", "Save")}</Button>
+        <Button busy={save.isPending} onClick={() => edit.name.trim() ? save.mutate(edit, { onSuccess: () => { setEdit(null); setFile(null); } }) : warn(L("Jina linakosekana", "The name is missing"), L("Andika jina la bidhaa kama lilivyo kwenye chupa.", "Type the product name as it is on the bottle."), "name")}>{L("Hifadhi", "Save")}</Button>
         {edit.id && <Button look="danger" onClick={() => window.confirm(L("Futa bidhaa hii?", "Delete this product?")) && del.mutate(edit.id!, { onSuccess: () => setEdit(null) })}>{L("Futa", "Delete")}</Button>}
         <Hint>{L("Mtaalamu wa kilimo akague kabla ya kuweka.", "An agronomist should check before it is listed.")}</Hint>
       </>

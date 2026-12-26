@@ -6,6 +6,7 @@ import { KINDS } from "@/app/reports";
 import { ApiError, prettyPhone } from "@/lib/api";
 import { useL } from "@/lib/l";
 import { warn } from "@/lib/warn";
+import { PersonLink } from "./PersonLink";
 import { adminApi, useAdminList, useAdminMutation, useAdminQuery } from "./lib";
 import type { FarmReport, ReportKind } from "@/types";
 
@@ -39,12 +40,12 @@ const Reports = () => {
   const reset = () => { setAdding(false); setTitle(""); setShort(""); setAdvice(""); setFile(null); setImage(null); setX({}); setFarmer(null); setSearch(""); };
 
   const send = () => {
-    const missing = (t: string, en: string) => warn(L("Kuna kitu kimekosekana", "Something is missing"), L(t, en));
-    if (!who) return missing("Chagua mkulima anayepokea ripoti hii.", "Choose the farmer who receives this report.");
-    if (!title.trim()) return missing("Weka kichwa cha ripoti.", "Add a title for the report.");
-    if (!short.trim()) return missing("Andika maelezo mafupi ya ripoti.", "Write a short description of the report.");
-    if (!file && !(kind === "map" && image)) return missing("Weka faili la ripoti (PDF, Word, Excel au picha).", "Attach the report file (PDF, Word, Excel or image).");
-    if (kind === "map" && !x.acres) return missing("Andika ekari halisi za shamba.", "Enter the true acres of the farm.");
+    const missing = (t: string, en: string, field: string) => warn(L("Kuna kitu kimekosekana", "Something is missing"), L(t, en), field);
+    if (!who) return missing("Chagua mkulima anayepokea ripoti hii.", "Choose the farmer who receives this report.", "farmer");
+    if (!title.trim()) return missing("Weka kichwa cha ripoti.", "Add a title for the report.", "title");
+    if (!short.trim()) return missing("Andika maelezo mafupi ya ripoti.", "Write a short description of the report.", "short");
+    if (!file && !(kind === "map" && image)) return missing("Weka faili la ripoti (PDF, Word, Excel au picha).", "Attach the report file (PDF, Word, Excel or image).", "file");
+    if (kind === "map" && !x.acres) return missing("Andika ekari halisi za shamba.", "Enter the true acres of the farm.", "acres");
     const results: { k: string; v: string; level?: string }[] = [];
     if (kind === "health") { if (x.problem?.trim()) results.push({ k: L("Tatizo", "Problem"), v: x.problem.trim() }); if (x.size) results.push({ k: L("Ukubwa", "How bad"), v: x.size }); }
     if (kind === "spray") { if (x.product?.trim()) results.push({ k: L("Bidhaa iliyotumika", "Product used"), v: x.product.trim() }); if (x.done) results.push({ k: L("Ekari zilizopuliziwa", "Acres sprayed"), v: x.done }); }
@@ -66,11 +67,11 @@ const Reports = () => {
       {!adding && <Button onClick={() => setAdding(true)}><Plus className="h-5 w-5" /> {L("Ripoti mpya", "New report")}</Button>}
       {adding && (
         <div className="flex flex-col gap-4 rounded-[22px] bg-card p-4">
-          <div className="flex flex-col gap-2">
+          <div data-field="farmer" className="flex flex-col gap-2">
             <h3 className="text-[15px] font-semibold">{L("Mkulima", "Farmer")}</h3>
             {who ? (
               <div className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-inset px-4">
-                <span className="min-w-0"><span className="block truncate font-semibold">{who.fullName}</span>{who.phone && <span className="text-[12.5px] text-muted-foreground">{prettyPhone(who.phone)}</span>}</span>
+                <span className="min-w-0"><span className="block truncate font-semibold"><PersonLink id={who.id}>{who.fullName}</PersonLink></span>{who.phone && <span className="text-[12.5px] text-muted-foreground">{prettyPhone(who.phone)}</span>}</span>
                 {!(o && !farmer) && <button type="button" aria-label={L("Ondoa", "Remove")} onClick={() => setFarmer(null)} className="grid h-11 w-11 place-items-center text-muted-foreground"><X className="h-5 w-5" /></button>}
               </div>
             ) : (
@@ -84,7 +85,7 @@ const Reports = () => {
 
           <Chips label={L("Aina ya ripoti", "Category")} value={kind} onChange={(k: ReportKind) => { setKind(k); setX({}); }} options={(Object.keys(KINDS) as ReportKind[]).map((k) => ({ v: k, label: L(KINDS[k][0], KINDS[k][1]) }))} />
 
-          <Field label={L("Kichwa", "Title")}><input className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "soil" ? L("Mfano: Udongo wa shamba la bondeni", "e.g. Soil of the valley farm") : kind === "health" ? L("Mfano: Afya ya mahindi, wiki ya 6", "e.g. Maize health, week 6") : kind === "spray" ? L("Mfano: Kunyunyizia dawa ya viwavi", "e.g. Armyworm spraying") : L("Mfano: Ramani ya shamba la mjini", "e.g. Map of the town farm")} /></Field>
+          <Field name="title" label={L("Kichwa", "Title")}><input className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "soil" ? L("Mfano: Udongo wa shamba la bondeni", "e.g. Soil of the valley farm") : kind === "health" ? L("Mfano: Afya ya mahindi, wiki ya 6", "e.g. Maize health, week 6") : kind === "spray" ? L("Mfano: Kunyunyizia dawa ya viwavi", "e.g. Armyworm spraying") : L("Mfano: Ramani ya shamba la mjini", "e.g. Map of the town farm")} /></Field>
 
           {kind === "health" && (
             <>
@@ -100,14 +101,14 @@ const Reports = () => {
           )}
           {kind === "map" && (
             <>
-              <Field label={L("Ekari halisi", "True acres")}><input inputMode="decimal" className={fieldClass} value={x.acres ?? ""} onChange={set("acres")} /></Field>
+              <Field name="acres" label={L("Ekari halisi", "True acres")}><input inputMode="decimal" className={fieldClass} value={x.acres ?? ""} onChange={set("acres")} /></Field>
               <Field label={L("Picha ya ramani", "Map picture")} hint={L("Inaonekana kwenye Shamba Langu.", "Shown in My Farm.")}><input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] ?? null)} className="min-h-11 text-sm" /></Field>
             </>
           )}
 
-          <Field label={L("Maelezo mafupi", "Short description")}><textarea rows={2} maxLength={300} className={`${fieldClass} py-3`} value={short} onChange={(e) => setShort(e.target.value)} placeholder={L("Ripoti hii inasema nini kwa ufupi?", "What does this report say, in short?")} /></Field>
+          <Field name="short" label={L("Maelezo mafupi", "Short description")}><textarea rows={2} maxLength={300} className={`${fieldClass} py-3`} value={short} onChange={(e) => setShort(e.target.value)} placeholder={L("Ripoti hii inasema nini kwa ufupi?", "What does this report say, in short?")} /></Field>
 
-          <label className="flex min-h-[64px] cursor-pointer items-center gap-3 rounded-[18px] border-2 border-dashed border-input px-4">
+          <label data-field="file" className="flex min-h-[64px] cursor-pointer items-center gap-3 rounded-[18px] border-2 border-dashed border-input px-4">
             <FileUp className="h-6 w-6 shrink-0 text-brand" />
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{file ? file.name : L("Weka faili la ripoti", "Attach the report file")}</span><span className="text-[12.5px] text-muted-foreground">{L("PDF, Word, Excel au picha, hadi MB 25.", "PDF, Word, Excel or image, up to 25 MB.")}</span></span>
             <input type="file" accept=".pdf,.docx,.xlsx,.csv,.jpg,.jpeg,.png" className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />

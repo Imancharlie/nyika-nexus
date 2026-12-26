@@ -57,11 +57,11 @@ export const FarmForm = ({ skip, farm, loading, lang, L, onDone, save, remove }:
 
   const next = () => {
     setError("");
-    if (step === 1 && !spot.place.trim() && spot.lat == null) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map."));
-    if (step === 2 && !name.trim()) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Lipe shamba jina, mfano \"Shamba la bondeni\".", "Give the farm a name, for example \"Valley farm\"."));
+    if (step === 1 && !spot.place.trim() && spot.lat == null) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map."), "place");
+    if (step === 2 && !name.trim()) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Lipe shamba jina, mfano \"Shamba la bondeni\".", "Give the farm a name, for example \"Valley farm\"."), "name");
     const own = other === null ? [] : splitOther(other);
-    if (step === 2 && other !== null && own.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Andika jina la zao lako, au ondoa \"Mengine\".", "Type the name of your crop, or untick \"Other\"."));
-    if (step === 2 && crops.length + own.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Chagua zao moja au zaidi unalolima.", "Choose at least one crop you grow."));
+    if (step === 2 && other !== null && own.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Andika jina la zao lako, au ondoa \"Mengine\".", "Type the name of your crop, or untick \"Other\"."), "other");
+    if (step === 2 && crops.length + own.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Chagua zao moja au zaidi unalolima.", "Choose at least one crop you grow."), "crops");
     if (step < 3) return setStep(step + 1);
     save.mutate({ id: farm?.id, name: name.trim(), place: spot.place.trim(), lat: spot.lat, lng: spot.lng, acres, crops: [...crops, ...own.filter((c) => !crops.some((k) => k.toLowerCase() === c.toLowerCase()))], fertilisers: ferts, years }, {
       onSuccess: (f) => { localStorage.removeItem(DRAFT); toast.success(L(`${name} limehifadhiwa.`, `${name} saved.`)); onDone(f); },
@@ -74,17 +74,17 @@ export const FarmForm = ({ skip, farm, loading, lang, L, onDone, save, remove }:
       <Back to="/shamba" title={skip ? L("Shamba lako", "Your farm") : farm ? L("Badilisha shamba", "Edit farm") : L("Ongeza shamba", "Add a farm")} onClick={step > 1 ? () => setStep(step - 1) : skip}
         action={skip && <button type="button" onClick={skip} className="min-h-11 px-2 text-[15px] font-bold text-brand">{L("Ruka kwa sasa", "Skip for now")}</button>} />
       <Bars total={3} done={step} />
-      {step === 1 && <LocationPicker value={spot} onChange={setSpot} boundary={farm?.boundary} />}
+      {step === 1 && <div data-field="place"><LocationPicker value={spot} onChange={setSpot} boundary={farm?.boundary} /></div>}
       {step === 2 && (
         <div className="flex flex-col gap-4">
-          <Field label={L("Jina la shamba", "Farm name")}><input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("Mfano: Shamba la bondeni", "e.g. Valley farm")} /></Field>
+          <Field name="name" label={L("Jina la shamba", "Farm name")}><input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("Mfano: Shamba la bondeni", "e.g. Valley farm")} /></Field>
           <Stepper value={acres} onChange={setAcres} min={0.5} step={0.5} word={L("ekari", "acres")} label={L("Ekari ngapi?", "How many acres?")} />
-          <h3 className="text-[17px] font-semibold">{L("Unalima nini hapo?", "What do you grow there?")}</h3>
+          <h3 data-field="crops" className="text-[17px] font-semibold">{L("Unalima nini hapo?", "What do you grow there?")}</h3>
           <Chips label={L("Mazao", "Crops")} value={other === null ? crops : [...crops, OTHER]}
             onChange={(v) => (v === OTHER ? setOther(other === null ? "" : null) : setCrops(toggle(crops, v)))}
             options={CROPS.map((c) => ({ v: c.v, label: pick(CROPS, c.v, lang) }))} />
           {other !== null && (
-            <Field label={L("Zao lingine", "Other crop")} hint={L("Ukilima zaidi ya moja, tenganisha kwa koma.", "If you grow more than one, separate them with commas.")}>
+            <Field name="other" label={L("Zao lingine", "Other crop")} hint={L("Ukilima zaidi ya moja, tenganisha kwa koma.", "If you grow more than one, separate them with commas.")}>
               <input className={fieldClass} autoFocus value={other} maxLength={120} onChange={(e) => setOther(e.target.value)} placeholder={L("Mfano: Chai, Ndizi", "e.g. Tea, Bananas")} />
             </Field>
           )}

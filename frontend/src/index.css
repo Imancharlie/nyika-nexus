@@ -194,3 +194,10 @@ html.app-shell { overscroll-behavior-y: contain; }
   .page-pop { animation: page-pop .26s cubic-bezier(.22, 1, .36, 1) backwards; }
   .page-tab { animation: page-tab .22s ease-out backwards; }
 }
+
+/* The field a warning is about: a soft ring that fades, so the eye finds it after the scroll. */
+@keyframes field-flash {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(var(--alert, 200 60 40) / 0); }
+  25%, 60% { box-shadow: 0 0 0 5px rgb(var(--alert, 200 60 40) / .35); }
+}
+.field-flash { border-radius: 18px; animation: field-flash 1.6s ease-out; }

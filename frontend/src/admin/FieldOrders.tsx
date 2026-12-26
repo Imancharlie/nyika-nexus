@@ -6,11 +6,12 @@ import { acreText, clock, num, useL, weekday } from "@/lib/l";
 import { formatTZS } from "@/lib/utils";
 import { Back, Button, ButtonAway, Card, Chips, Field, Hint, Lines, Load, Note, Row, fieldClass } from "@/app/kit";
 import { useOrderState } from "@/app/orders";
+import { PersonLink } from "./PersonLink";
 import { RouteMap } from "./RouteMap";
 import { adminApi, useAdminList, useAdminMutation, useAdminQuery } from "./lib";
 import type { ServiceRequest } from "@/types";
 
-type AdminOrder = ServiceRequest & { customer: { name: string; phone: string }; adminNotes: string; pilotName: string; sameDay: { code: string; acres: number; place: string }[] };
+type AdminOrder = ServiceRequest & { customer: { id: number; name: string; phone: string }; adminNotes: string; pilotName: string; sameDay: { code: string; acres: number; place: string }[] };
 
 const TABS = [["inasubiri", "Za kuthibitisha", "To confirm"], ["imethibitishwa", "Zinasubiri malipo", "Awaiting payment"], ["imepangwa", "Zimelipwa", "Paid"], ["inachakatwa", "Ripoti", "Reports"], ["imekamilika", "Zimekamilika", "Done"], ["imeghairiwa", "Zimeghairiwa", "Cancelled"]] as const;
 
@@ -71,7 +72,7 @@ export const FieldOrder = () => {
         {(o) => (
           <>
             <Card className="flex flex-col gap-3">
-              <div><h2 className="text-xl font-semibold">{o.customer.name}, {o.farmLocation}</h2><Hint>{o.id}, {L(o.packageName, o.packageNameEn)}</Hint></div>
+              <div><h2 className="text-xl font-semibold"><PersonLink id={o.customer.id}>{o.customer.name}</PersonLink>, {o.farmLocation}</h2><Hint>{o.id}, {L(o.packageName, o.packageNameEn)}</Hint></div>
               <Lines rows={[
                 { k: L("Ekari", "Acres"), v: num(o.acres) }, { k: L("Zao", "Crop"), v: o.cropType || "-" },
                 { k: L("Bidhaa", "Product"), v: o.needsAdvice ? L("Mtaalamu achague", "Expert to choose") : o.productName || "-" },

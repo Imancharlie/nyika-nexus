@@ -204,6 +204,16 @@ class ProofTests(Base):
             self.assertNotEqual(self.api.get(f"/api/admin/payments/{pid}/proof/").status_code, 200)
 
 
+class ProfileTests(Base):
+    def test_team_can_open_a_farmers_profile_but_farmers_cannot(self):
+        self.order()
+        r = self.admin.get(f"/api/admin/users/{self.farmer.pk}/profile/")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.data["ordersCount"], 1)
+        self.assertEqual(r.data["user"]["phone"], self.farmer.phone)
+        self.assertNotEqual(self.api.get(f"/api/admin/users/{self.farmer.pk}/profile/").status_code, 200)
+
+
 class SmsLinkTests(Base):
     @override_settings(PUBLIC_APP_URL="https://app.example.tz")
     def test_sms_ends_with_the_page_address_and_stays_short(self):

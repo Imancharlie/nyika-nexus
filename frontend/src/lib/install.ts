@@ -20,7 +20,9 @@ if (typeof window !== "undefined") {
 
 /** "button": one tap installs. "apple": the person must use the Share menu. "none": installed, or not possible here. */
 export type InstallWay = "button" | "apple" | "none";
-const way = (): InstallWay => (done || installed() ? "none" : event ? "button" : isApple() ? "apple" : "none");
+// "Add to your phone" is for phones and tablets. A computer with a mouse never sees it.
+const onComputer = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches && !navigator.maxTouchPoints;
+const way = (): InstallWay => (done || installed() || onComputer() ? "none" : event ? "button" : isApple() ? "apple" : "none");
 
 export const useInstall = () => {
   const how = useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l); }, way, () => "none" as InstallWay);

@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { PersonLink } from "../PersonLink";
 import { adminApi, fmtDate, useAdminList, useAdminMutation } from "../lib";
 import { Btn, Card, inputClass, PageTitle, Pager, Pill, Select } from "../ui";
 import { prettyPhone } from "@/lib/api";
 import type { Consultation, Expert } from "@/types";
 import { tr } from "../sw";
 
-type AdminConsultation = Consultation & { customer: { name: string; phone: string }; expertId: string | null };
+type AdminConsultation = Consultation & { customer: { id: number; name: string; phone: string }; expertId: string | null };
 
 const ReplyBox = ({ c, experts }: { c: AdminConsultation; experts: Expert[] }) => {
   const [reply, setReply] = useState(c.reply ?? "");
@@ -46,7 +47,7 @@ const Consultations = () => {
           <Card key={c.id}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-semibold">{c.customer.name}</p>
+                <p className="font-semibold"><PersonLink id={c.customer.id}>{c.customer.name}</PersonLink></p>
                 <p className="text-xs text-muted-foreground">{prettyPhone(c.customer.phone)} · {fmtDate(c.createdAt)}</p>
               </div>
               <Pill tone={c.reply ? "green" : "amber"}>{c.cropType}</Pill>

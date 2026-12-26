@@ -53,6 +53,7 @@ const FarmSetup = lazy(() => import("@/pages/Shamba").then((m) => ({ default: m.
 const Manage = lazy(() => import("@/admin/Manage"));
 const OldPage = lazy(() => import("@/admin/Back"));
 const FieldOrders = lazy(() => import("@/admin/FieldOrders").then((m) => ({ default: m.FieldOrders })));
+const Person = lazy(() => import("@/admin/Person").then((m) => ({ default: m.Person })));
 const FieldOrder = lazy(() => import("@/admin/FieldOrders").then((m) => ({ default: m.FieldOrder })));
 const Rules = lazy(() => import("@/admin/Rules"));
 const AdminProductsList = lazy(() => import("@/admin/Products"));
@@ -97,6 +98,7 @@ const App = () => (
                       <Route index element={<Manage />} />
                       <Route path="oda" element={<FieldOrders />} />
                       <Route path="oda/:pk" element={<FieldOrder />} />
+                      <Route path="mkulima/:id" element={<Person />} />
                       <Route path="malipo" element={<AdminPayments />} />
                       <Route path="maswali" element={<OldPage />}><Route index element={<AdminConsultations />} /></Route>
                       <Route path="tovuti" element={<Website />} />

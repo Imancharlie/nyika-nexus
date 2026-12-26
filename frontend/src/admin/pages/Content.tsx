@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { EyeOff, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { PersonLink } from "../PersonLink";
 import { adminApi, fmtDate, linesToList, listToLines, useAdminList, useAdminMutation } from "../lib";
 import { Btn, Field, inputClass, PageTitle, Pill, SearchBox, Table, Td } from "../ui";
 import { cn } from "@/lib/utils";
@@ -184,7 +185,7 @@ const GroupsTab = () => {
 };
 
 // ---------- posts ----------
-type AdminPost = { id: number; author: { name: string; phone: string }; text: string; hidden: boolean; likes: number; commentsCount: number; groupName: string | null; createdAt: string };
+type AdminPost = { id: number; author: { id: number; name: string; phone: string }; text: string; hidden: boolean; likes: number; commentsCount: number; groupName: string | null; createdAt: string };
 
 const PostsTab = () => {
   const [search, setSearch] = useState("");
@@ -202,7 +203,7 @@ const PostsTab = () => {
               <p className="line-clamp-2">{p.text}</p>
               <div className="mt-1 flex gap-1">{p.groupName && <Pill tone="blue">{p.groupName}</Pill>}{p.hidden && <Pill tone="red">hidden</Pill>}</div>
             </Td>
-            <Td>{p.author.name}</Td>
+            <Td><PersonLink id={p.author.id}>{p.author.name}</PersonLink></Td>
             <Td className="whitespace-nowrap text-muted-foreground">❤ {p.likes} · 💬 {p.commentsCount}</Td>
             <Td className="whitespace-nowrap text-muted-foreground">{fmtDate(p.createdAt)}</Td>
             <Td className="row-actions">

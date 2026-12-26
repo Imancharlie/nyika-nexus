@@ -167,6 +167,24 @@ class UserAdminViewSet(ManagerMixin, mixins.ListModelMixin, mixins.RetrieveModel
     def get_queryset(self):
         return User.objects.annotate(ordersCount=Count("orders")).order_by("-date_joined")
 
+    @action(detail=True, methods=["get"])
+    def profile(self, request, pk=None):
+        """Everything the team needs to know about one person: who they are, their farms and their work with us."""
+        user = self.get_object()
+        orders = ServiceRequest.objects.filter(user=user).select_related("package").order_by("-created_at")
+        paid = Payment.objects.filter(user=user, status="imelipwa")
+        return Response({
+            "user": self.get_serializer(user).data,
+            "farms": [{"id": f.pk, "name": f.name, "place": f.place, "acres": f.acres, "crops": f.crops,
+                       "lat": f.lat, "lng": f.lng} for f in user.farms.all()],
+            "orders": [{"pk": o.pk, "id": o.code, "packageName": o.package.name, "packageNameEn": o.package.name_en,
+                        "status": o.status, "acres": o.acres, "price": o.price, "farmLocation": o.farm_location,
+                        "preferredDate": o.preferred_date, "createdAt": o.created_at} for o in orders[:20]],
+            "ordersCount": orders.count(),
+            "paidTotal": sum(p.amount for p in paid),
+            "reportsCount": FarmReport.objects.filter(user=user).count(),
+        })
+
     def perform_update(self, serializer):
         if serializer.instance == self.request.user and (
                 serializer.validated_data.get("is_staff") is False or serializer.validated_data.get("is_active") is False):

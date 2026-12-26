@@ -47,8 +47,8 @@ const Form = ({ old }: { old?: LearningArticle }) => {
   });
   const go = (publish: boolean) => {
     setError("");
-    if (!title.trim() || !cat) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Weka kichwa cha makala na uchague kundi.", "Add a title and choose a category."));
-    if (!parts.some((p) => p.body.trim())) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Andika angalau sehemu moja ya makala.", "Write at least one part of the article."));
+    if (!title.trim() || !cat) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Weka kichwa cha makala na uchague kundi.", "Add a title and choose a category."), !title.trim() ? "title" : "cat");
+    if (!parts.some((p) => p.body.trim())) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Andika angalau sehemu moja ya makala.", "Write at least one part of the article."), "body");
     save.mutate({ publish }, {
       onSuccess: () => { toast.success(publish ? L("Imechapishwa", "Published") : L("Rasimu imehifadhiwa", "Draft saved")); navigate("/jifunze"); },
       onError: (e) => setError(e instanceof ApiError ? e.message : L("Imeshindikana", "It failed")),
@@ -83,20 +83,20 @@ const Form = ({ old }: { old?: LearningArticle }) => {
         <span className="flex flex-col"><span className="font-semibold">{reading ? L("Inasoma…", "Reading…") : L("Pakia Word au PDF", "Upload Word or PDF")}</span><span className="text-[12.5px] text-muted-foreground">{L("Tunaisoma kisha unaangalia.", "We read it, then you check it.")}</span></span>
         <input type="file" accept=".docx,.pdf" className="sr-only" onChange={(e) => void read(e.target.files?.[0])} />
       </label>
-      <Field label={L("Kichwa", "Title")}><input className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Field name="title" label={L("Kichwa", "Title")}><input className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <div className="flex items-center gap-3 rounded-[18px] bg-card p-2.5">
         {coverUrl ? <div className="relative shrink-0"><img src={coverUrl} alt="" className="h-[92px] w-[92px] rounded-[13px] object-cover" /><button type="button" aria-label={L("Ondoa picha", "Remove picture")} onClick={() => { setCover(null); setCoverUrl(""); }} className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full bg-ink text-white"><X className="h-4 w-4" /></button></div>
           : <span className="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-[13px] bg-inset text-muted-foreground"><ImagePlus className="h-7 w-7" /></span>}
         <label className="flex min-h-12 flex-1 cursor-pointer flex-col justify-center"><span className="font-semibold text-brand">{coverUrl ? L("Badilisha picha ya juu", "Change the cover picture") : L("Weka picha ya juu", "Add a cover picture")}</span><span className="text-[12.5px] text-muted-foreground">{L("Inaonekana juu ya makala na kwenye orodha.", "Shown at the top of the article and in the list.")}</span>
           <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setCover(f); setCoverUrl(URL.createObjectURL(f)); } e.target.value = ""; }} /></label>
       </div>
-      <Field label={L("Kundi", "Category")}>
+      <Field name="cat" label={L("Kundi", "Category")}>
         <Chips label={L("Kundi", "Category")} value={cat} onChange={setCat} options={cats.map((c) => ({ v: c.id, label: c.name }))} />
       </Field>
       {parts.map((p, i) => (
         <Card key={i} className="flex flex-col gap-2">
           <input aria-label={L("Kichwa cha sehemu", "Part title")} className={fieldClass} placeholder={L("Kichwa cha sehemu", "Part title")} value={p.title} onChange={(e) => setPart(parts, setParts, i, "title", e.target.value)} />
-          <textarea aria-label={L("Maandishi", "Text")} rows={5} className={`${fieldClass} py-3`} value={p.body} onChange={(e) => setPart(parts, setParts, i, "body", e.target.value)} />
+          <textarea data-field={i === 0 ? "body" : undefined} aria-label={L("Maandishi", "Text")} rows={5} className={`${fieldClass} py-3`} value={p.body} onChange={(e) => setPart(parts, setParts, i, "body", e.target.value)} />
           <div className="flex flex-wrap items-center gap-3">
             {p.image && <img src={p.image} alt="" className="h-16 w-16 rounded-xl object-cover" />}
             <label className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-bold text-brand"><ImagePlus className="h-4 w-4" /> {busyPic ? L("Inapakia…", "Uploading…") : p.image ? L("Badilisha picha", "Change picture") : L("Weka picha ndani", "Add a picture here")}

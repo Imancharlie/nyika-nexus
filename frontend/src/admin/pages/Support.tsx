@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PersonLink } from "../PersonLink";
 import { adminApi, fmtDate, useAdminList, useAdminMutation, useAdminQuery } from "../lib";
 import { Btn, Card, inputClass, PageTitle, Pill, SearchBox, Select, statusTone } from "../ui";
 import { prettyPhone } from "@/lib/api";
@@ -27,7 +28,7 @@ const Thread = ({ id }: { id: number }) => {
         <div>
           <p className="text-xs text-muted-foreground">{ticket.code} · {ticket.category}</p>
           <h2 className="text-lg font-bold">{ticket.subject}</h2>
-          <p className="text-sm text-muted-foreground">{ticket.user.name} · {prettyPhone(ticket.user.phone)}</p>
+          <p className="text-sm text-muted-foreground"><PersonLink id={ticket.user.id}>{ticket.user.name}</PersonLink> · {prettyPhone(ticket.user.phone)}</p>
         </div>
         <Select value={ticket.status} onChange={(v) => setStatus.mutate(v)} options={STATUS} />
       </div>

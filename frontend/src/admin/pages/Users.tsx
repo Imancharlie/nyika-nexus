@@ -1,5 +1,6 @@
 import { Face } from "@/app/kit";
 import { useState } from "react";
+import { PersonLink } from "../PersonLink";
 import { adminApi, fmtDate, fmtDay, useAdminList, useAdminMutation } from "../lib";
 import { PageTitle, Pager, Pill, SearchBox, Select, Table, Td } from "../ui";
 import { prettyPhone } from "@/lib/api";
@@ -46,7 +47,7 @@ const Users = () => {
               <div className="flex items-center gap-3">
                 <Face src={u.avatar} name={u.fullName} className="h-10 w-10 bg-inset text-[13px]" />
                 <div>
-                  <p className="font-semibold">{u.fullName}</p>
+                  <p className="font-semibold"><PersonLink id={u.id}>{u.fullName}</PersonLink></p>
                   <p className="text-xs text-muted-foreground">@{u.username}</p>
                 </div>
               </div>

@@ -1,34 +1,36 @@
 import { useState } from "react";
 import { Wallet } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
-import PayDialog from "@/components/PayDialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PayPanel } from "@/app/PayPanel";
 import QueryState from "@/components/QueryState";
-import { useOrders, usePayments } from "@/hooks/useApi";
+import { usePayments, useServiceRequests } from "@/hooks/useApi";
 import { useLanguage } from "@/i18n/LanguageContext";
 import type { StringKey } from "@/i18n/strings";
 import { cn, formatDate, formatTZS } from "@/lib/utils";
-import type { Order } from "@/types";
+import type { ServiceRequest } from "@/types";
 
 const Lipia = () => {
   const { t, lang } = useLanguage();
-  const { data: orders = [] } = useOrders();
+  const { data: orders = [], refetch: refetchOrders } = useServiceRequests();
   const { data: payments = [], isLoading, isError, refetch } = usePayments();
-  const [paying, setPaying] = useState<Order | null>(null);
+  const [paying, setPaying] = useState<ServiceRequest | null>(null);
 
-  const due = orders.filter((o) => o.status !== "imeghairiwa" && o.paymentStatus !== "imelipwa");
+  // Orders whose price we confirmed and which wait for the farmer to pay.
+  const due = orders.filter((o) => o.status === "imethibitishwa" && !o.expired);
   const totalPaid = payments.filter((p) => p.status === "imelipwa").reduce((n, p) => n + p.amount, 0);
 
   return (
     <div className="space-y-5 animate-fade-in">
       <PageHeader title={t("pay.title")} />
 
-      <section className="rounded-[28px] bg-navy p-5 text-white">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15">
+      <section className="rounded-[24px] bg-brand-tint p-5 text-brand-deep">
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/70">
           <Wallet className="h-6 w-6" />
         </span>
-        <p className="mt-4 text-sm text-white/75">{t("pay.total_paid")}</p>
+        <p className="mt-4 text-sm opacity-80">{t("pay.total_paid")}</p>
         <p className="font-display text-3xl font-bold tabular-nums">{formatTZS(totalPaid)}</p>
-        <p className="mt-1 text-sm text-white/75">{t("pay.sub")}</p>
+        <p className="mt-1 text-sm opacity-80">{t("pay.sub")}</p>
       </section>
 
       <section>
@@ -38,13 +40,11 @@ const Lipia = () => {
             {due.map((order) => (
               <div key={order.id} className="flex items-center gap-3 rounded-2xl border bg-card p-4">
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{order.code}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {order.items.map((i) => i.name).join(", ")}
-                  </p>
+                  <p className="font-semibold">{order.id}</p>
+                  <p className="truncate text-xs text-muted-foreground">{order.packageName}, {order.farmLocation}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold tabular-nums">{formatTZS(order.total)}</p>
+                  <p className="text-sm font-bold tabular-nums">{formatTZS(order.price)}</p>
                   <button type="button" onClick={() => setPaying(order)} className="mt-1 rounded-full bg-emerald px-3 py-1.5 text-xs font-semibold text-white">
                     {t("orders.pay")}
                   </button>
@@ -88,7 +88,12 @@ const Lipia = () => {
         </QueryState>
       </section>
 
-      <PayDialog order={paying} onClose={() => setPaying(null)} />
+      <Dialog open={!!paying} onOpenChange={(open) => !open && setPaying(null)}>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="sr-only">{t("pay.title")}</DialogTitle></DialogHeader>
+          {paying && <PayPanel order={paying} onPaid={() => { setPaying(null); void refetchOrders(); void refetch(); }} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

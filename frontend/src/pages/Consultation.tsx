@@ -38,7 +38,7 @@ const Consultation = () => {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (problem.trim().length < 10) {
-      warn(t("cons.err_short"), t("cons.err_short"));
+      warn(t("cons.err_short"), t("cons.err_short"), "problem");
       return;
     }
     const body = new FormData();
@@ -90,7 +90,7 @@ const Consultation = () => {
       )}
 
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <div className="space-y-2 rounded-3xl border border-border/70 bg-card p-4">
+        <div data-field="problem" className="space-y-2 rounded-3xl border border-border/70 bg-card p-4">
           <Label htmlFor="tatizo" className="text-base">
             {t("cons.problem")}
           </Label>

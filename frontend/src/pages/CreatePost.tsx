@@ -54,10 +54,10 @@ const CreatePost = () => {
 
   const publish = async () => {
     const hasLink = how === "link" && link.trim();
-    if (mode === "picha" && !image) return warn(L("Chagua picha", "Choose a photo"), L("Gusa kisanduku cha picha ili kuchagua picha kutoka kwenye simu yako.", "Tap the photo box to pick a picture from your phone."));
-    if (mode === "andika" && !text.trim()) return warn(L("Andika kitu", "Write something"), L("Andika ujumbe wako kabla ya kuchapisha.", "Write your message before posting."));
-    if (mode === "video" && how === "file" && !video) return warn(L("Chagua video", "Choose a video"), L("Pakia video kutoka kwenye simu yako, au bandika kiungo cha YouTube.", "Upload a video from your phone, or paste a YouTube link."));
-    if (mode === "video" && how === "link" && !youtubeId(link)) return warn(L("Kiungo hakijakaa sawa", "That link does not look right"), hasLink ? L("Bandika kiungo kamili cha video ya YouTube, kinachoanza na https://", "Paste the full link of a YouTube video, starting with https://") : L("Bandika kiungo cha video ya YouTube.", "Paste a YouTube video link."));
+    if (mode === "picha" && !image) return warn(L("Chagua picha", "Choose a photo"), L("Gusa kisanduku cha picha ili kuchagua picha kutoka kwenye simu yako.", "Tap the photo box to pick a picture from your phone."), "media");
+    if (mode === "andika" && !text.trim()) return warn(L("Andika kitu", "Write something"), L("Andika ujumbe wako kabla ya kuchapisha.", "Write your message before posting."), "text");
+    if (mode === "video" && how === "file" && !video) return warn(L("Chagua video", "Choose a video"), L("Pakia video kutoka kwenye simu yako, au bandika kiungo cha YouTube.", "Upload a video from your phone, or paste a YouTube link."), "media");
+    if (mode === "video" && how === "link" && !youtubeId(link)) return warn(L("Kiungo hakijakaa sawa", "That link does not look right"), hasLink ? L("Bandika kiungo kamili cha video ya YouTube, kinachoanza na https://", "Paste the full link of a YouTube video, starting with https://") : L("Bandika kiungo cha video ya YouTube.", "Paste a YouTube video link."), "media");
     const body = new FormData();
     body.append("text", text.trim());
     if (mode === "picha" && image) body.append("imageFile", image);
@@ -76,7 +76,7 @@ const CreatePost = () => {
   const pickBox = (accept: string, onFile: (f: File | null) => void, icon: typeof Video, sw: string, en: string, sub: string, subEn: string) => {
     const Icon = icon;
     return (
-      <label className="flex min-h-[220px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-dashed border-input bg-card p-6 text-center">
+      <label data-field="media" className="flex min-h-[220px] cursor-pointer flex-col items-center justify-center gap-3 rounded-[24px] border-2 border-dashed border-input bg-card p-6 text-center">
         <span className="grid h-16 w-16 place-items-center rounded-full bg-brand-tint text-brand"><Icon className="h-8 w-8" strokeWidth={1.6} /></span>
         <span className="text-[17px] font-semibold">{L(sw, en)}</span>
         <span className="text-[12.5px] text-muted-foreground">{L(sub, subEn)}</span>
@@ -119,14 +119,14 @@ const CreatePost = () => {
             <div className="relative -mx-4 sm:mx-0">{remove(() => setVideo(null))}<video src={videoUrl} controls playsInline className="max-h-[480px] w-full bg-black sm:rounded-[24px]" /></div>
           ) : pickBox("video/mp4,video/webm,video/quicktime", setVideo, Video, "Chagua video", "Choose a video", "mp4, webm au mov, hadi MB 30", "mp4, webm or mov, up to 30 MB")) : (
             <div className="flex flex-col gap-3">
-              <input type="url" inputMode="url" autoComplete="off" className={fieldClass} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" aria-label={L("Kiungo cha YouTube", "YouTube link")} />
+              <input data-field="media" type="url" inputMode="url" autoComplete="off" className={fieldClass} value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" aria-label={L("Kiungo cha YouTube", "YouTube link")} />
               {youtubeId(link) ? <YouTube url={link} className="-mx-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full sm:rounded-[24px]" /> : <p className="text-[12.5px] text-muted-foreground">{L("Bandika kiungo, utaona video hapa kabla ya kuchapisha.", "Paste a link and you will see the video here before you post.")}</p>}
             </div>
           )}
         </>
       )}
 
-      <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={3000} rows={mode === "andika" ? 9 : 3} aria-label={L("Maandishi", "Text")}
+      <textarea data-field="text" value={text} onChange={(e) => setText(e.target.value)} maxLength={3000} rows={mode === "andika" ? 9 : 3} aria-label={L("Maandishi", "Text")}
         placeholder={mode === "andika" ? L("Andika unachotaka kushirikisha wakulima wenzako…", "Write what you want to share with other farmers…") : L("Andika kitu kuhusu hili (si lazima)", "Say something about this (optional)")}
         className={`${fieldClass} min-h-0 py-3 leading-relaxed`} />
 

@@ -4,10 +4,11 @@ import { Back, Button, Card, Chips, Hint, Load, Note } from "@/app/kit";
 import { useL } from "@/lib/l";
 import { fetchFile, prettyPhone } from "@/lib/api";
 import { formatTZS } from "@/lib/utils";
+import { PersonLink } from "./PersonLink";
 import { adminApi, fmtDate, useAdminList, useAdminMutation } from "./lib";
 import type { Payment } from "@/types";
 
-type Row = Payment & { customer: { name: string; phone: string }; providerReference: string; providerMessage: string };
+type Row = Payment & { customer: { id: number; name: string; phone: string }; providerReference: string; providerMessage: string };
 
 /** The screenshot a farmer sent, fetched with the team's login because it is private. */
 const Proof = ({ id }: { id: number }) => {
@@ -47,7 +48,7 @@ const Payments = () => {
               <Card key={p.id} className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold">{p.customer.name}</p>
+                    <p className="font-semibold"><PersonLink id={p.customer.id}>{p.customer.name}</PersonLink></p>
                     <Hint>{prettyPhone(p.customer.phone)}. {fmtDate(p.createdAt)}</Hint>
                   </div>
                   <span className="whitespace-nowrap text-lg font-bold tabular-nums">{formatTZS(p.amount)}</span>

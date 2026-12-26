@@ -105,8 +105,8 @@ export const PayPanel = ({ order, onPaid }: { order: ServiceRequest; onPaid: () 
   const submit = () => {
     setError("");
     const body: PayBody = way === "mobile" ? { method: way, phone: normalizePhone(phone) ?? "" } : { method: way, payerName: payerName.trim(), proof };
-    if (way === "mobile" && !body.phone) return warn(L("Namba si sahihi", "That number is not right"), L("Andika namba ya simu ya malipo, mfano 07XX XXX XXX.", "Type the phone number to pay from, like 07XX XXX XXX."));
-    if (way !== "mobile" && payerName.trim().length < 3 && !proof) return warn(L("Tuambie nani amelipa", "Tell us who paid"), L("Andika jina la akaunti iliyolipa, au weka picha ya muamala.", "Type the name on the account that paid, or add a screenshot of the transaction."));
+    if (way === "mobile" && !body.phone) return warn(L("Namba si sahihi", "That number is not right"), L("Andika namba ya simu ya malipo, mfano 07XX XXX XXX.", "Type the phone number to pay from, like 07XX XXX XXX."), "phone");
+    if (way !== "mobile" && payerName.trim().length < 3 && !proof) return warn(L("Tuambie nani amelipa", "Tell us who paid"), L("Andika jina la akaunti iliyolipa, au weka picha ya muamala.", "Type the name on the account that paid, or add a screenshot of the transaction."), "payer");
     pay.mutate({ pk: order.pk, ...body }, {
       onSuccess: (r) => {
         if (r.gateway === "failed") return setError(L("Hatukuweza kutuma ombi. Jaribu tena.", "We could not send the request. Try again."));
@@ -135,7 +135,7 @@ export const PayPanel = ({ order, onPaid }: { order: ServiceRequest; onPaid: () 
       </div>
 
       {way === "mobile" && (
-        <Field label={L("Namba ya simu ya kulipia", "Phone number to pay from")} hint={L("Utapata ombi kwenye simu. Weka PIN hapo, malipo yanakamilika yenyewe.", "A request arrives on the phone. Enter your PIN there and the payment completes by itself.")}>
+        <Field name="phone" label={L("Namba ya simu ya kulipia", "Phone number to pay from")} hint={L("Utapata ombi kwenye simu. Weka PIN hapo, malipo yanakamilika yenyewe.", "A request arrives on the phone. Enter your PIN there and the payment completes by itself.")}>
           <input inputMode="tel" autoComplete="tel" className={fieldClass} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="07XX XXX XXX" />
         </Field>
       )}
@@ -145,7 +145,7 @@ export const PayPanel = ({ order, onPaid }: { order: ServiceRequest; onPaid: () 
           {way === "lipa" && config?.lipa && <NumberCard brand={config.lipa.network} caption={`${L("Lipa Namba", "Lipa Namba")}, ${config.lipa.network}`} value={config.lipa.number} />}
           {way === "bank" && config?.bank && <NumberCard brand={config.bank.bank} caption={`${config.bank.bank}, ${L("namba ya akaunti", "account number")}`} value={config.bank.number} note={`${L("Kumbukumbu", "Reference")}: ${order.id}`} />}
           <p className="-mb-1 text-[13.5px] text-muted-foreground">{L("Ukishalipa, tuambie jina la aliyelipa au weka picha ya risiti.", "Once you have paid, give the payer's name or add a picture of the receipt.")}</p>
-          <div className="flex items-stretch gap-2">
+          <div data-field="payer" className="flex items-stretch gap-2">
             <input aria-label={L("Jina la akaunti iliyolipa", "Name on the account that paid")} className={`${fieldClass} min-w-0 flex-1`} autoComplete="name" value={payerName} onChange={(e) => setPayerName(e.target.value)} placeholder={L("Jina la aliyelipa", "Name of the payer")} />
             {!proof && (
               <label className="press grid h-12 w-12 shrink-0 cursor-pointer place-items-center rounded-2xl bg-card text-brand" title={L("Weka picha ya risiti", "Add a receipt picture")}>

@@ -43,9 +43,9 @@ const Msaada = () => {
     <div className="space-y-5 animate-fade-in">
       <PageHeader title={t("help.title")} />
 
-      <section className="rounded-[24px] bg-hero p-5 text-white">
-        <LifeBuoy className="h-8 w-8 text-lime" />
-        <p className="mt-3 text-sm text-white/85">{t("help.sub")}</p>
+      <section className="rounded-[24px] bg-brand-tint p-5 text-brand-deep">
+        <LifeBuoy className="h-8 w-8 text-brand" />
+        <p className="mt-3 text-[15px]">{t("help.sub")}</p>
       </section>
 
       <form onSubmit={submit} className="space-y-3 rounded-[24px] border bg-card p-4">
