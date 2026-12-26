@@ -8,7 +8,7 @@ type S = Record<string, string | number | null | Record<string, string[]>> & { a
 const ROLES = [["manager", "Meneja", "Manager"], ["agronomist", "Mtaalamu wa kilimo", "Agronomist"], ["pilot", "Rubani", "Pilot"], ["finance", "Fedha", "Finance"]] as const;
 const EVENTS = [["order", "Oda mpya", "New order"], ["payment", "Malipo ya kuhakiki", "Payment to check"], ["group", "Kikundi kipya", "New group"], ["question", "Swali jipya", "New question"]] as const;
 
-/** Prices, trip size, payment details and who is told about what. */
+/** Prices, trip size and who is told about what. Payment accounts have their own page: PayMethods. */
 const Rules = () => {
   const { L } = useL();
   const go = useNavigate();
@@ -42,10 +42,7 @@ const Rules = () => {
             {num("soilFull", L("Kipimo kamili (TZS)", "Full test (TZS)"))}
           </Card>
           <Card className="flex flex-col gap-3">
-            <h2 className="text-[17px] font-semibold">{L("Malipo", "Payments")}</h2>
-            {txt("lipaNetwork", L("Mtandao wa Lipa Namba", "Lipa Namba network"))}{txt("lipaNumber", "Lipa Namba")}{txt("lipaName", L("Jina la Lipa Namba", "Lipa Namba name"))}
-            {txt("bankName", L("Benki", "Bank"))}{txt("bankAccountName", L("Jina la akaunti", "Account name"))}{txt("bankAccountNumber", L("Namba ya akaunti", "Account number"))}
-            {num("paymentCheckMinutes", L("Dakika za kuhakiki", "Minutes to check"))}{txt("supportPhone", L("Simu ya msaada", "Support phone"))}
+            {txt("supportPhone", L("Simu ya msaada", "Support phone"))}
           </Card>
           <Card className="flex flex-col gap-3">
             <div><h2 className="text-[17px] font-semibold">{L("Nani anaarifiwa", "Who is alerted")}</h2><Hint>{L("SMS na arifa ya simu.", "By SMS and push.")}</Hint></div>

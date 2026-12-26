@@ -4,9 +4,9 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from accounts.serializers import PhoneField
-from common.fields import ImageUrlField
+from common.fields import ImageUrlField, media_url
 
-from .models import Order, OrderItem, OrderRequest, Payment, Product
+from .models import Order, OrderItem, OrderRequest, Payment, PaymentMethod, Product
 
 
 class ProductSerializer(serializers.ModelSerializer):
@@ -34,6 +34,19 @@ class OrderItemSerializer(serializers.ModelSerializer):
         fields = ["id", "productId", "name", "unitPrice", "quantity", "subtotal"]
 
 
+class PaymentMethodSerializer(serializers.ModelSerializer):
+    logo = serializers.SerializerMethodField()
+    accountName = serializers.CharField(source="account_name", read_only=True)
+    noteEn = serializers.CharField(source="note_en", read_only=True)
+
+    class Meta:
+        model = PaymentMethod
+        fields = ["id", "kind", "name", "logo", "number", "accountName", "note", "noteEn"]
+
+    def get_logo(self, obj):
+        return media_url(None, obj.logo) or None
+
+
 class PaymentSerializer(serializers.ModelSerializer):
     orderId = serializers.IntegerField(source="order_id", read_only=True)
     orderCode = serializers.SerializerMethodField()
@@ -42,12 +55,13 @@ class PaymentSerializer(serializers.ModelSerializer):
     serviceRequestId = serializers.IntegerField(source="service_request_id", read_only=True)
     code = serializers.CharField(source="payer_code", read_only=True)
     payerName = serializers.CharField(source="payer_name", read_only=True)
+    paidTo = serializers.CharField(source="paid_to", read_only=True)
     hasProof = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
         fields = ["id", "reference", "orderId", "orderCode", "amount", "phone", "description", "status", "method",
-                  "createdAt", "paidAt", "serviceRequestId", "code", "payerName", "hasProof"]
+                  "createdAt", "paidAt", "serviceRequestId", "code", "payerName", "paidTo", "hasProof"]
 
     def get_hasProof(self, obj):
         return bool(obj.proof)

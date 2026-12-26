@@ -18,12 +18,17 @@ class PublicConfigView(APIView):
     def get(self, request):
         from farm.advisor import advisor_credentials
         from farm.models import AppSettings
+        from market.models import PaymentMethod
+        from market.serializers import PaymentMethodSerializer
 
         rules = AppSettings.load()
+        methods = list(PaymentMethod.for_farmers())
+        lipa = next((m for m in methods if m.kind == "lipa"), None)
+        bank = next((m for m in methods if m.kind == "bank"), None)
         push = IntegrationSetting.get(IntegrationSetting.KIND_PUSH)
         return Response({
             "smsEnabled": sms_ready(),
-            "paymentsEnabled": payments_ready(),
+            "paymentsEnabled": any(m.kind == "mobile" for m in methods),
             "advisorEnabled": bool(advisor_credentials()),
             "pushKey": push.value("public_key") if push.is_ready else "",
             "supportPhone": rules.support_phone,
@@ -33,10 +38,10 @@ class PublicConfigView(APIView):
             "soilBasic": rules.soil_basic,
             "soilFull": rules.soil_full,
             "paymentCheckMinutes": rules.payment_check_minutes,
-            "lipa": {"network": rules.lipa_network, "number": rules.lipa_number, "name": rules.lipa_name}
-            if rules.lipa_number else None,
-            "bank": {"bank": rules.bank_name, "name": rules.bank_account_name, "number": rules.bank_account_number}
-            if rules.bank_account_number else None,
+            "methods": PaymentMethodSerializer(methods, many=True).data,
+            # For apps that are still open on a version from before there could be several.
+            "lipa": {"network": lipa.name, "number": lipa.number, "name": lipa.account_name} if lipa else None,
+            "bank": {"bank": bank.name, "name": bank.account_name, "number": bank.number} if bank else None,
         })
 
 

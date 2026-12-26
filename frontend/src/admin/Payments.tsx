@@ -54,7 +54,7 @@ const Payments = () => {
                   <span className="whitespace-nowrap text-lg font-bold tabular-nums">{formatTZS(p.amount)}</span>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-4 py-3">
-                  <span className="text-[13px] text-muted-foreground">{METHOD[p.method] ?? p.method}</span>
+                  <span className="text-[13px] text-muted-foreground">{p.paidTo || (METHOD[p.method] ?? p.method)}</span>
                   <span className="break-all text-right text-[17px] font-semibold tracking-wide">{p.payerName || p.code || p.providerReference || p.reference}</span>
                 </div>
                 {p.hasProof && <Proof id={p.id} />}

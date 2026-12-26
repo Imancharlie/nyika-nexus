@@ -106,6 +106,39 @@ class OrderRequest(models.Model):
         ordering = ["-created_at"]
 
 
+class PaymentMethod(models.Model):
+    """A way to pay, set up by the team in Manage: the logo, the name and where the money goes.
+
+    There is one "mobile" row, for the request that Snippe sends to the farmer's phone. Its keys live in Integrations.
+    """
+
+    KINDS = [("mobile", "Request on the phone"), ("lipa", "Lipa Namba"), ("bank", "Bank account")]
+
+    kind = models.CharField(max_length=10, choices=KINDS)
+    name = models.CharField(max_length=60, help_text="What farmers see, e.g. CRDB Bank")
+    logo = models.ImageField(upload_to="payment-logos/", blank=True, null=True)
+    number = models.CharField(max_length=40, blank=True)
+    account_name = models.CharField(max_length=120, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    note_en = models.CharField(max_length=200, blank=True)
+    active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "id"]
+
+    def __str__(self):
+        return f"{self.name}, {self.number}" if self.number else self.name
+
+    @classmethod
+    def for_farmers(cls):
+        """The ones that work now. Mobile money also needs its Snippe keys."""
+        from integrations.payments import payments_ready
+
+        shown = cls.objects.filter(active=True)
+        return shown if payments_ready() else shown.exclude(kind="mobile")
+
+
 class Payment(models.Model):
     STATUSES = [("inasubiri", "Inasubiri"), ("imelipwa", "Imelipwa"), ("imeshindikana", "Imeshindikana")]
 
@@ -124,6 +157,8 @@ class Payment(models.Model):
     description = models.CharField(max_length=200)
     status = models.CharField(max_length=14, choices=STATUSES, default="inasubiri")
     method = models.CharField(max_length=20, default="mobile")
+    # The account it was sent to, as it was on that day, so the team knows where to look for the money.
+    paid_to = models.CharField(max_length=120, blank=True)
     provider_reference = models.CharField(max_length=80, blank=True)
     provider_message = models.CharField(max_length=255, blank=True)
     raw = models.JSONField(default=dict, blank=True)

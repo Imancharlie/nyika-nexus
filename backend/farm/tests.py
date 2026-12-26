@@ -17,7 +17,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from integrations.models import IntegrationSetting, PushSubscription
-from market.models import Payment
+from market.models import Payment, PaymentMethod
 
 from . import orders
 from .models import AppSettings, Campaign, Farm, Notification, ServicePackage, ServiceRequest, SprayProduct, TripGroup
@@ -31,8 +31,9 @@ class Base(TestCase):
         call_command("setup_app", stdout=io.StringIO())
         ServicePackage.objects.filter(pk="wadudu-magonjwa").update(price=15000)
         rules = AppSettings.load()
-        rules.transport, rules.lipa_number = 30000, "123456"
+        rules.transport = 30000
         rules.save()
+        self.lipa = PaymentMethod.objects.create(kind="lipa", name="M-Pesa", number="123456", account_name="Nyika Venture")
         self.farmer = User.objects.create_user(username="asha", phone="+255712000001", password="x", region="Morogoro",
                                                first_name="Asha")
         self.other = User.objects.create_user(username="juma", phone="+255712000002", password="x", region="Morogoro")
@@ -188,9 +189,7 @@ class ProofTests(Base):
         self.assertEqual(r.data["payment"]["payerName"], "Asha Juma")
 
     def test_a_screenshot_is_enough_and_only_the_team_can_open_it(self):
-        rules = AppSettings.load()
-        rules.bank_account_number = "0150000000"
-        rules.save()
+        PaymentMethod.objects.create(kind="bank", name="CRDB Bank", number="0150000000")
         order = self.confirmed()
         buf = io.BytesIO()
         Image.new("RGB", (20, 20), "white").save(buf, "PNG")
@@ -202,6 +201,60 @@ class ProofTests(Base):
             pid = r.data["payment"]["id"]
             self.assertEqual(self.admin.get(f"/api/admin/payments/{pid}/proof/").status_code, 200)
             self.assertNotEqual(self.api.get(f"/api/admin/payments/{pid}/proof/").status_code, 200)
+
+
+class PaymentMethodTests(Base):
+    URL = "/api/admin/payment-methods/"
+
+    def logo(self):
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 40), "green").save(buf, "PNG")
+        return SimpleUploadedFile("crdb.png", buf.getvalue(), content_type="image/png")
+
+    def test_manager_adds_a_bank_with_a_logo_and_farmers_see_it(self):
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            r = self.admin.post(self.URL, {"kind": "bank", "name": "CRDB Bank", "number": "0150", "accountName": "Nyika"}, format="json")
+            self.assertEqual(r.status_code, 201, r.content)
+            r = self.admin.patch(f"{self.URL}{r.data['id']}/", {"logoFile": self.logo()}, format="multipart")
+            self.assertEqual(r.status_code, 200, r.content)
+            methods = APIClient().get("/api/config/").data["methods"]
+        self.assertEqual([m["name"] for m in methods], ["M-Pesa", "CRDB Bank"])  # mobile money has no keys yet
+        self.assertIn("/media/payment-logos/", methods[1]["logo"])
+        self.assertEqual(methods[1]["accountName"], "Nyika")
+
+    def test_only_a_manager_can_change_where_money_goes(self):
+        finance = User.objects.create_user(username="fin", phone="+255712000009", password="x", is_staff=True, role="finance")
+        for client in (self.api, APIClient(), self.as_user(finance)):
+            r = client.patch(f"{self.URL}{self.lipa.pk}/", {"number": "999"}, format="json")
+            self.assertIn(r.status_code, (401, 403))
+        self.lipa.refresh_from_db()
+        self.assertEqual(self.lipa.number, "123456")
+
+    def test_number_is_required_and_mobile_money_stays(self):
+        self.assertEqual(self.admin.post(self.URL, {"kind": "bank", "name": "NMB"}, format="json").status_code, 400)
+        self.assertEqual(self.admin.patch(f"{self.URL}{self.lipa.pk}/", {"number": ""}, format="json").status_code, 400)
+        self.assertEqual(self.admin.post(self.URL, {"kind": "mobile", "name": "X"}, format="json").status_code, 400)
+        mobile = PaymentMethod.objects.get(kind="mobile")
+        self.assertEqual(self.admin.delete(f"{self.URL}{mobile.pk}/").status_code, 400)
+        self.assertEqual(self.admin.patch(f"{self.URL}{mobile.pk}/", {"name": "Pesa ya simu"}, format="json").status_code, 200)
+
+    def test_reorder(self):
+        ids = [m.pk for m in PaymentMethod.objects.all()][::-1]
+        r = self.admin.post(f"{self.URL}reorder/", {"ids": ids}, format="json")
+        self.assertEqual([m["id"] for m in r.data], ids)
+        self.assertEqual(self.admin.post(f"{self.URL}reorder/", {"ids": ids[:1]}, format="json").status_code, 400)
+
+    def test_payment_remembers_the_chosen_account_and_hidden_ones_are_refused(self):
+        airtel = PaymentMethod.objects.create(kind="lipa", name="Airtel Money", number="777", sort_order=9)
+        order = self.order()
+        orders.send_quote(order)
+        url = f"/api/service-requests/{order.pk}/pay/"
+        r = self.api.post(url, {"method": "lipa", "methodId": airtel.pk, "payerName": "Asha Juma"})
+        self.assertEqual(r.status_code, 201, r.content)
+        PaymentMethod.objects.filter(pk=airtel.pk).update(number="888")
+        self.assertEqual(Payment.objects.get().paid_to, "Airtel Money, 777")
+        PaymentMethod.objects.filter(pk=airtel.pk).update(active=False)
+        self.assertEqual(self.api.post(url, {"method": "lipa", "methodId": airtel.pk, "payerName": "Asha Juma"}).status_code, 400)
 
 
 class ProfileTests(Base):

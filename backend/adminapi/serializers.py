@@ -15,8 +15,9 @@ from farm.serializers import (
 from farm.site import site_numbers
 from integrations.crypto import mask
 from integrations.models import Broadcast, IntegrationSetting, SmsLog
+from integrations.payments import payments_ready
 from market.models import Order, OrderRequest
-from market.serializers import OrderRequestSerializer, OrderSerializer, PaymentSerializer
+from market.serializers import OrderRequestSerializer, OrderSerializer, PaymentMethodSerializer, PaymentSerializer
 
 
 def owner(user) -> dict:
@@ -74,6 +75,36 @@ class AdminPaymentSerializer(PaymentSerializer):
 
     def get_customer(self, obj):
         return owner(obj.user)
+
+
+class AdminPaymentMethodSerializer(PaymentMethodSerializer):
+    accountName = serializers.CharField(source="account_name", required=False, allow_blank=True, max_length=120)
+    noteEn = serializers.CharField(source="note_en", required=False, allow_blank=True, max_length=200)
+    logoFile = serializers.ImageField(source="logo", required=False, allow_null=True, write_only=True)
+    ready = serializers.SerializerMethodField()
+
+    class Meta(PaymentMethodSerializer.Meta):
+        fields = PaymentMethodSerializer.Meta.fields + ["active", "logoFile", "ready"]
+
+    def get_ready(self, obj):
+        """Whether farmers can use it. Mobile money first needs the Snippe keys."""
+        return obj.kind != "mobile" or payments_ready()
+
+    def validate_logoFile(self, value):
+        if value and value.size > 4 * 1024 * 1024:
+            raise serializers.ValidationError("Nembo isizidi MB 4.")
+        return value
+
+    def validate(self, attrs):
+        kind = attrs.get("kind") or (self.instance.kind if self.instance else None)
+        if self.instance and kind != self.instance.kind and "mobile" in (kind, self.instance.kind):
+            raise serializers.ValidationError({"kind": "Aina ya njia hii haibadilishwi."})
+        if not self.instance and kind == "mobile":
+            raise serializers.ValidationError({"kind": "Pesa kwa simu ipo tayari kwenye orodha."})
+        number = attrs.get("number", self.instance.number if self.instance else "").strip()
+        if kind != "mobile" and not number:
+            raise serializers.ValidationError({"number": "Weka namba ya kulipia."})
+        return attrs
 
 
 class AdminServiceRequestSerializer(ServiceRequestSerializer):
@@ -207,19 +238,12 @@ class AppSettingsSerializer(serializers.ModelSerializer):
     soilFull = serializers.IntegerField(source="soil_full", allow_null=True, min_value=0)
     holdHours = serializers.IntegerField(source="hold_hours", min_value=1, max_value=240)
     paymentCheckMinutes = serializers.IntegerField(source="payment_check_minutes", min_value=1)
-    lipaNetwork = serializers.CharField(source="lipa_network", allow_blank=True)
-    lipaNumber = serializers.CharField(source="lipa_number", allow_blank=True)
-    lipaName = serializers.CharField(source="lipa_name", allow_blank=True)
-    bankName = serializers.CharField(source="bank_name", allow_blank=True)
-    bankAccountName = serializers.CharField(source="bank_account_name", allow_blank=True)
-    bankAccountNumber = serializers.CharField(source="bank_account_number", allow_blank=True)
     supportPhone = serializers.CharField(source="support_phone", allow_blank=True)
 
     class Meta:
         model = AppSettings
         fields = ["transport", "ownDayAcres", "tripGoalAcres", "soilBasic", "soilFull", "holdHours",
-                  "paymentCheckMinutes", "lipaNetwork", "lipaNumber", "lipaName", "bankName", "bankAccountName",
-                  "bankAccountNumber", "supportPhone", "alerts", "site"]
+                  "paymentCheckMinutes", "supportPhone", "alerts", "site"]
 
     def validate_site(self, value):
         return site_numbers(value)

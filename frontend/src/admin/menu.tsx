@@ -1,4 +1,4 @@
-import { Smartphone, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Smartphone, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useL } from "@/lib/l";
 import { useWork } from "./AdminHome";
@@ -33,6 +33,7 @@ export const useManageMenu = () => {
     ] },
     { title: L("Kanuni na watu", "Rules and people"), rows: [
       { to: "/admin/bei", icon: <SlidersHorizontal />, sw: "Bei na arifa", en: "Prices and alerts", sub: ["Usafiri, ukubwa wa shamba, arifa", "Transport, farm size, alerts"], show: manager },
+      { to: "/admin/njia-za-malipo", icon: <Wallet />, sw: "Njia za malipo", en: "Payment methods", sub: ["Nembo, jina, namba na akaunti", "Logo, name, number and account"], show: manager },
       { to: "/admin/timu", icon: <UserCog />, sw: "Wanatimu", en: "Team", sub: ["Nani anafanya nini", "Who does what"], show: manager },
       { to: "/admin/users", icon: <Users />, sw: "Watumiaji", en: "Users", show: manager },
       { to: "/admin/sms", icon: <Bell />, sw: "SMS na matangazo", en: "SMS and announcements", show: manager },

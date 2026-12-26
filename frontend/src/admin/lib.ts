@@ -31,6 +31,7 @@ export const useAdminMutation = <TVars, TResult = unknown>(
     mutationFn: fn,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin"] });
+      qc.invalidateQueries({ queryKey: ["config"] }); // farmers' screens on this phone show the change at once
       if (success) toast.success(tr(success));
     },
     onError: (err) => toast.error(err instanceof ApiError ? err.message : tr("Something went wrong")),

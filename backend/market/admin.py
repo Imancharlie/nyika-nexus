@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Order, OrderItem, OrderRequest, Payment, Product
+from .models import Order, OrderItem, OrderRequest, Payment, PaymentMethod, Product
 
 
 class OrderItemInline(admin.TabularInline):
@@ -14,5 +14,5 @@ class OrderAdmin(admin.ModelAdmin):
     inlines = [OrderItemInline]
 
 
-for model in [Product, OrderRequest, Payment]:
+for model in [Product, OrderRequest, Payment, PaymentMethod]:
     admin.site.register(model)

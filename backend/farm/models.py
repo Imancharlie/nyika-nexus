@@ -63,12 +63,6 @@ class AppSettings(models.Model):
     soil_full = models.PositiveIntegerField(null=True, blank=True)
     hold_hours = models.PositiveIntegerField(default=24, help_text="How long a sent price is held")
     payment_check_minutes = models.PositiveIntegerField(default=30)
-    lipa_network = models.CharField(max_length=40, blank=True)
-    lipa_number = models.CharField(max_length=30, blank=True)
-    lipa_name = models.CharField(max_length=80, blank=True)
-    bank_name = models.CharField(max_length=80, blank=True)
-    bank_account_name = models.CharField(max_length=120, blank=True)
-    bank_account_number = models.CharField(max_length=40, blank=True)
     support_phone = models.CharField(max_length=20, blank=True)
     # {"order": ["manager"], "payment": ["manager", "finance"], ...}; see farm.team.DEFAULT_ALERTS
     alerts = models.JSONField(default=dict, blank=True)

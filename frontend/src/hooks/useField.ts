@@ -48,12 +48,13 @@ export const usePlan = (draft: OrderDraft, enabled = true) =>
     placeholderData: (old) => old,
   });
 
-export type PayBody = { method: "mobile" | "lipa" | "bank"; phone?: string; payerName?: string; proof?: File | null };
+export type PayBody = { method: "mobile" | "lipa" | "bank"; methodId?: number; phone?: string; payerName?: string; proof?: File | null };
 
 const asForm = (b: PayBody) => {
   if (!b.proof) return b;
   const fd = new FormData();
   fd.append("method", b.method);
+  if (b.methodId) fd.append("methodId", String(b.methodId));
   if (b.payerName) fd.append("payerName", b.payerName);
   fd.append("proof", b.proof);
   return fd;

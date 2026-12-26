@@ -2,7 +2,7 @@ import secrets
 from datetime import date, timedelta
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Count, F, Sum
+from django.db.models import Count, F, Max, Sum
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from django.utils.text import slugify
@@ -50,7 +50,7 @@ from integrations.models import Broadcast, IntegrationSetting, SmsLog
 from integrations.payments import check_key
 from integrations.push import send_push
 from integrations.sms import SmsNotConfigured, check_beem, send_broadcast_async, send_sms
-from market.models import Order, OrderItem, OrderRequest, Payment, Product
+from market.models import Order, OrderItem, OrderRequest, Payment, PaymentMethod, Product
 from market.serializers import ProductSerializer
 from support.models import SupportTicket, TicketMessage
 from support.serializers import TicketMessageSerializer, TicketSerializer
@@ -62,6 +62,7 @@ from .serializers import (
     AdminGroupSerializer,
     AdminOrderRequestSerializer,
     AdminOrderSerializer,
+    AdminPaymentMethodSerializer,
     AdminPaymentSerializer,
     AdminPostSerializer,
     AdminReportSerializer,
@@ -279,6 +280,33 @@ class _ContentViewSet(ManagerMixin, viewsets.ModelViewSet):
     write_roles = ("manager", "agronomist")
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     pagination_class = None
+
+
+class PaymentMethodAdminViewSet(_ContentViewSet):
+    """Where farmers send money. Only a manager may change it."""
+
+    write_roles = ("manager",)
+    serializer_class = AdminPaymentMethodSerializer
+    queryset = PaymentMethod.objects.all()
+
+    def perform_create(self, serializer):
+        last = PaymentMethod.objects.aggregate(n=Max("sort_order"))["n"] or 0
+        serializer.save(sort_order=last + 1)
+
+    def perform_destroy(self, instance):
+        if instance.kind == "mobile":
+            raise ValidationError({"detail": "Njia hii haifutwi. Ifiche badala yake."})
+        instance.delete()
+
+    @action(detail=False, methods=["post"])
+    def reorder(self, request):
+        ids = request.data.get("ids")
+        rows = {m.pk: m for m in PaymentMethod.objects.all()}
+        if not isinstance(ids, list) or len(ids) != len(rows) or set(map(str, ids)) != set(map(str, rows)):
+            raise ValidationError({"detail": "Orodha imebadilika. Fungua ukurasa upya."})
+        for place, pk in enumerate(ids, start=1):
+            PaymentMethod.objects.filter(pk=pk).update(sort_order=place)
+        return Response(self.get_serializer(PaymentMethod.objects.all(), many=True).data)
 
 
 class ProductAdminViewSet(_ContentViewSet):

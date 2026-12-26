@@ -7,27 +7,31 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 
 from accounts.serializers import PhoneField
-from farm.models import AppSettings
 from farm.team import tell_team
 from integrations import payments as gateway
 
-from .models import Payment
+from .models import Payment, PaymentMethod
 from .serializers import PaymentSerializer
 
 
 class StartPaymentSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=["mobile", "lipa", "bank"], default="mobile")
+    # Which of the team's accounts. Older apps send only `method`: they mean the first one of that kind.
+    methodId = serializers.IntegerField(required=False, allow_null=True)
     phone = PhoneField(required=False)
     code = serializers.CharField(required=False, allow_blank=True, max_length=60)
     payerName = serializers.CharField(required=False, allow_blank=True, max_length=120)
     proof = serializers.ImageField(required=False, allow_null=True)
 
     def validate(self, attrs):
-        rules = AppSettings.load()
         method = attrs["method"]
+        ways = PaymentMethod.objects.filter(kind=method, active=True)
+        if attrs.get("methodId"):
+            ways = ways.filter(pk=attrs["methodId"])
+        attrs["way"] = ways.first()
+        if not attrs["way"]:
+            raise serializers.ValidationError({"method": "Njia hii ya malipo haipo kwa sasa."})
         if method in {"lipa", "bank"}:
-            if not (rules.lipa_number if method == "lipa" else rules.bank_account_number):
-                raise serializers.ValidationError({"method": "Njia hii ya malipo haipo kwa sasa."})
             attrs["code"] = re.sub(r"\s+", "", attrs.get("code", "")).upper()
             attrs["payerName"] = " ".join(attrs.get("payerName", "").split())
             proof = attrs.get("proof")
@@ -58,7 +62,7 @@ def start_payment(request, *, amount: int, description: str, order=None, service
             return Response({"payment": PaymentSerializer(recent).data, "gateway": "pending_confirmation"})
 
     payment = Payment.objects.create(user=request.user, amount=amount, phone=phone, description=description,
-                                     method=data["method"], payer_code=data.get("code", ""),
+                                     method=data["method"], paid_to=str(data["way"])[:120], payer_code=data.get("code", ""),
                                      payer_name=data.get("payerName", ""), proof=data.get("proof"), **target)
     if data["method"] != "mobile":
         tell_team("payment", "Malipo ya kuangalia", f"{description}: TSh {amount:,}, {payment.payer_name or payment.payer_code or 'picha ya muamala'}",

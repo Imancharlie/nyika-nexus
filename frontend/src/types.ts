@@ -214,8 +214,19 @@ export type AppConfig = {
   soilBasic: number | null;
   soilFull: number | null;
   paymentCheckMinutes: number;
-  lipa: { network: string; number: string; name: string } | null;
-  bank: { bank: string; name: string; number: string } | null;
+  /** In the order the team chose. Missing in a copy saved by an older version of the app. */
+  methods?: PayMethod[];
+};
+
+export type PayMethod = {
+  id: number;
+  kind: "mobile" | "lipa" | "bank";
+  name: string;
+  logo: string | null;
+  number: string;
+  accountName: string;
+  note: string;
+  noteEn: string;
 };
 
 export type PostComment = {
@@ -397,6 +408,7 @@ export type OrderRequest = {
 export type Payment = {
   id: number;
   payerName?: string;
+  paidTo?: string;
   hasProof?: boolean;
   reference: string;
   orderId: number | null;
