@@ -19,6 +19,8 @@ class StartPaymentSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=["mobile", "lipa", "bank"], default="mobile")
     phone = PhoneField(required=False)
     code = serializers.CharField(required=False, allow_blank=True, max_length=60)
+    payerName = serializers.CharField(required=False, allow_blank=True, max_length=120)
+    proof = serializers.ImageField(required=False, allow_null=True)
 
     def validate(self, attrs):
         rules = AppSettings.load()
@@ -27,9 +29,14 @@ class StartPaymentSerializer(serializers.Serializer):
             if not (rules.lipa_number if method == "lipa" else rules.bank_account_number):
                 raise serializers.ValidationError({"method": "Njia hii ya malipo haipo kwa sasa."})
             attrs["code"] = re.sub(r"\s+", "", attrs.get("code", "")).upper()
-            if len(attrs["code"]) < 4:
-                raise serializers.ValidationError({"code": "Andika namba ya muamala wako."})
-            if Payment.objects.filter(payer_code=attrs["code"]).exclude(status="imeshindikana").exists():
+            attrs["payerName"] = " ".join(attrs.get("payerName", "").split())
+            proof = attrs.get("proof")
+            if proof and proof.size > 8 * 1024 * 1024:
+                raise serializers.ValidationError({"proof": "Picha ni kubwa mno. Tumia picha isiyozidi MB 8."})
+            # The farmer tells us who paid, or shows the screenshot of the transaction. Either is enough.
+            if len(attrs["payerName"]) < 3 and not proof:
+                raise serializers.ValidationError({"payerName": "Andika jina la akaunti iliyolipa, au weka picha ya muamala."})
+            if attrs["code"] and Payment.objects.filter(payer_code=attrs["code"]).exclude(status="imeshindikana").exists():
                 raise serializers.ValidationError({"code": "Namba hii ya muamala imeshatumika."})
         return attrs
 
@@ -51,10 +58,11 @@ def start_payment(request, *, amount: int, description: str, order=None, service
             return Response({"payment": PaymentSerializer(recent).data, "gateway": "pending_confirmation"})
 
     payment = Payment.objects.create(user=request.user, amount=amount, phone=phone, description=description,
-                                     method=data["method"], payer_code=data.get("code", ""), **target)
+                                     method=data["method"], payer_code=data.get("code", ""),
+                                     payer_name=data.get("payerName", ""), proof=data.get("proof"), **target)
     if data["method"] != "mobile":
-        tell_team("payment", "Malipo ya kuangalia", f"{description}: TSh {amount:,}, namba {payment.payer_code}",
-                  "/admin/malipo", en=("A payment to check", f"{description}: TSh {amount:,}, code {payment.payer_code}"))
+        tell_team("payment", "Malipo ya kuangalia", f"{description}: TSh {amount:,}, {payment.payer_name or payment.payer_code or 'picha ya muamala'}",
+                  "/admin/malipo", en=("A payment to check", f"{description}: TSh {amount:,}, {payment.payer_name or payment.payer_code or 'transaction screenshot'}"))
         return Response({"payment": PaymentSerializer(payment).data, "gateway": "manual"},
                         status=status.HTTP_201_CREATED)
 

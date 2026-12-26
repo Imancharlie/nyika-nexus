@@ -46,7 +46,7 @@ const AuthShell = ({ title, subtitle, children, footer, step, steps = 3, onBack 
               <span className="text-[12.5px] text-muted-foreground">{L(`Hatua ${step} kati ya ${steps}`, `Step ${step} of ${steps}`)}</span>
             </div>
           )}
-          <h1 className="text-[32px] font-medium leading-[1.1] tracking-[-.035em]">{title}</h1>
+          <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.04em]">{title}</h1>
           {subtitle && <p className="mt-2 text-[14px] leading-snug text-muted-foreground">{subtitle}</p>}
           <div className="mt-7">{children}</div>
           {footer && <div className="mt-7 text-center text-[14px] text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_a]:font-bold [&_a]:text-brand">{footer}</div>}

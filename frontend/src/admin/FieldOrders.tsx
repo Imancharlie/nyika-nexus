@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { prettyPhone } from "@/lib/api";
 import { acreText, clock, num, useL, weekday } from "@/lib/l";
 import { formatTZS } from "@/lib/utils";
 import { Back, Button, ButtonAway, Card, Chips, Field, Hint, Lines, Load, Note, Row, fieldClass } from "@/app/kit";
 import { useOrderState } from "@/app/orders";
+import { RouteMap } from "./RouteMap";
 import { adminApi, useAdminList, useAdminMutation, useAdminQuery } from "./lib";
 import type { ServiceRequest } from "@/types";
 
@@ -37,8 +38,11 @@ export const FieldOrders = () => {
   );
 };
 
+const fmt = (iso: string) => new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+
 export const FieldOrder = () => {
   const { pk } = useParams();
+  const go = useNavigate();
   const { L, lang, day } = useL();
   const q = useAdminQuery<AdminOrder>(`/admin/service-requests/${pk}/`);
   const act = useAdminMutation((p: { path: string; body?: unknown }) => adminApi.post(`/admin/service-requests/${pk}/${p.path}/`, p.body), L("Imehifadhiwa", "Saved"));
@@ -51,12 +55,12 @@ export const FieldOrder = () => {
   }, [o?.pk, o?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = [f.work, f.product, f.transport, f.extra].reduce((a, v) => a + (Number(v) || 0), 0);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  const open = o && ["inasubiri", "imethibitishwa"].includes(o.status);
+  const open = o && o.status === "inasubiri";
 
   const send = () => {
     setError("");
     act.mutate({ path: "quote", body: { preferredDate: f.date, startTime: f.time || null, workCost: Number(f.work) || 0, productCost: Number(f.product) || 0, transportCost: Number(f.transport) || 0, extraCost: Number(f.extra) || 0, extraReason: f.reason, productName: f.name } }, {
-      onSuccess: () => toast.success(L("Bei imetumwa kwa mkulima.", "Price sent to the farmer.")),
+      onSuccess: () => { toast.success(L("Bei imetumwa kwa mkulima.", "Price sent to the farmer.")); go("/admin/oda?tab=imethibitishwa", { replace: true }); },
       onError: (e) => setError((e as Error).message),
     });
   };
@@ -80,8 +84,8 @@ export const FieldOrder = () => {
               ]} />
               <div className="flex gap-2">
                 <ButtonAway small look="soft" href={`tel:${o.customer.phone}`}>{prettyPhone(o.customer.phone)}</ButtonAway>
-                {o.lat != null && <ButtonAway small look="soft" href={`https://www.openstreetmap.org/?mlat=${o.lat}&mlon=${o.lng}#map=16/${o.lat}/${o.lng}`}>{L("Ramani", "Map")}</ButtonAway>}
               </div>
+              {o.lat != null && o.lng != null && <RouteMap lat={o.lat} lng={o.lng} place={o.farmLocation} />}
             </Card>
 
             {o.status === "imeghairiwa" && (
@@ -92,6 +96,24 @@ export const FieldOrder = () => {
               </Note>
             )}
             {o.sameDay.length > 0 && <Note tone="amber">{L("Siku hiyo kuna kazi nyingine", "Other work that day")}: {o.sameDay.map((s) => `${s.code} (${s.acres})`).join(", ")}</Note>}
+
+            {o.status === "imethibitishwa" && (
+              <Card className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[17px] font-semibold">{L("Bei imetumwa", "Price sent")}</h3>
+                  <span className={`rounded-full px-3 py-1 text-[12.5px] font-semibold ${o.quoteSeenAt ? "bg-brand-tint text-brand-deep" : "bg-amber-100 text-amber-900"}`}>{o.quoteSeenAt ? L("Mkulima ameiona", "Seen by the farmer") : L("Bado hajaiona", "Not seen yet")}</span>
+                </div>
+                <Lines rows={[
+                  { k: L("Siku", "Day"), v: `${weekday(o.preferredDate, lang)} ${day(o.preferredDate)}${o.startTime ? `, ${clock(o.startTime, lang)}` : ""}` },
+                  { k: L("Droni na rubani", "Drone and pilot"), v: formatTZS(o.workCost ?? 0) },
+                  { k: L("Bidhaa", "Product"), v: formatTZS(o.productCost ?? 0) },
+                  { k: L("Usafiri", "Transport"), v: formatTZS(o.transportCost ?? 0) },
+                  ...(o.extraCost ? [{ k: `${L("Ziada", "Extra")}${o.extraReason ? `: ${o.extraReason}` : ""}`, v: formatTZS(o.extraCost) }] : []),
+                  { k: L("Jumla", "Total"), v: formatTZS(o.price ?? 0) },
+                ]} />
+                <Hint>{o.quotedAt ? `${L("Ilitumwa", "Sent")} ${fmt(o.quotedAt)}. ` : ""}{o.quoteSeenAt ? `${L("Ilionwa", "Seen")} ${fmt(o.quoteSeenAt)}. ` : ""}{L("Inasubiri mkulima alipe au aghairi. Haiwezi kubadilishwa wala kutumwa tena.", "Waiting for the farmer to pay or cancel. It cannot be changed or sent again.")}</Hint>
+              </Card>
+            )}
 
             {open && (
               <Card className="flex flex-col gap-3">
@@ -108,7 +130,7 @@ export const FieldOrder = () => {
                 {o.needsAdvice && <Field label={L("Bidhaa uliyochagua", "Product you chose")}><input className={fieldClass} value={f.name} onChange={set("name")} /></Field>}
                 <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="font-semibold">{L("Jumla", "Total")}</span><span className="text-2xl font-bold tabular-nums">{formatTZS(total)}</span></div>
                 {error && <Note tone="alert">{error}</Note>}
-                <Button busy={act.isPending} onClick={send}>{L("Thibitisha na utume bei", "Confirm and send price")}</Button>
+                <Button busy={act.isPending || act.isSuccess} disabled={act.isPending || act.isSuccess} onClick={send}>{L("Thibitisha na utume bei", "Confirm and send price")}</Button>
                 <Field label={L("Pendekeza siku nyingine", "Suggest another day")}><input className={fieldClass} value={text} onChange={(e) => setText(e.target.value)} placeholder={L("Mfano: Jumanne 29 Desemba", "e.g. Tuesday 29 December")} /></Field>
                 <div className="flex gap-2">
                   <Button look="soft" small className="flex-1" disabled={!text} onClick={() => act.mutate({ path: "suggest-day", body: { text } })}>{L("Tuma pendekezo", "Send suggestion")}</Button>

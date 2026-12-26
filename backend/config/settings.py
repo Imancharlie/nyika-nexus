@@ -157,7 +157,7 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
     # Per internet address. Farmers on one mobile network can share an address, so codes are
     # also limited per phone number (OTP_PER_PHONE_HOUR).
-    "DEFAULT_THROTTLE_RATES": {"otp": "60/hour", "otp_check": "200/hour", "login": "20/hour", "places": "400/hour"},
+    "DEFAULT_THROTTLE_RATES": {"otp": "60/hour", "otp_check": "200/hour", "login": "20/hour", "places": "400/hour", "contact": "30/hour"},
     # Nginx adds the real address last; anything before it can be made up by the caller.
     "NUM_PROXIES": 1,
 }
@@ -183,6 +183,19 @@ PUBLIC_APP_URL = env("PUBLIC_APP_URL", "https://agrimika.netlify.app").rstrip("/
 # SMS, push and similar work runs after the response. Tests run it at once.
 RUN_INLINE = "test" in sys.argv
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+
+# Email from the landing page contact form. Same names as on nyikaventure.co.tz.
+# Without host, user and password the messages are still saved, but no email is sent.
+EMAIL_HOST = env("SMTP_HOST")
+EMAIL_PORT = int(env("SMTP_PORT") or 465)
+EMAIL_HOST_USER = env("SMTP_USER")
+EMAIL_HOST_PASSWORD = env("SMTP_PASSWORD")
+EMAIL_USE_SSL = EMAIL_PORT == 465
+EMAIL_USE_TLS = not EMAIL_USE_SSL
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = env("MAIL_FROM") or EMAIL_HOST_USER or "info@nyikaventure.co.tz"
+CONTACT_TO = env("NOTIFY_TO") or "info@nyikaventure.co.tz"
+MAIL_READY = bool(EMAIL_HOST and EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
 
 LOGGING = {
     "version": 1,

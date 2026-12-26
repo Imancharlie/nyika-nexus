@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Back, Button, Card, Chips, Field, Hint, Load, fieldClass } from "@/app/kit";
 import { useL } from "@/lib/l";
 import { adminApi, useAdminMutation, useAdminQuery } from "./lib";
@@ -10,6 +11,7 @@ const EVENTS = [["order", "Oda mpya", "New order"], ["payment", "Malipo ya kuhak
 /** Prices, trip size, payment details and who is told about what. */
 const Rules = () => {
   const { L } = useL();
+  const go = useNavigate();
   const q = useAdminQuery<S>("/admin/settings/");
   const [f, setF] = useState<S | null>(null);
   useEffect(() => { if (q.data) setF(q.data); }, [q.data]);
@@ -52,7 +54,7 @@ const Rules = () => {
                 <Chips label={L(sw, en)} value={f.alerts[ev] ?? []} onChange={(r: string) => toggle(ev, r)} options={ROLES.map(([v, a, b]) => ({ v, label: L(a, b) }))} /></div>
             ))}
           </Card>
-          <Button busy={save.isPending} onClick={() => save.mutate(f)}>{L("Hifadhi", "Save")}</Button>
+          <Button busy={save.isPending} onClick={() => save.mutate(f, { onSuccess: () => go("/admin") })}>{L("Hifadhi", "Save")}</Button>
         </>
       )}
     </>

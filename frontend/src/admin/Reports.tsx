@@ -12,11 +12,6 @@ import type { FarmReport, ReportKind } from "@/types";
 type Order = { pk: number; id: string; user: number; customer: { name: string; phone?: string }; farmLocation: string };
 type Farmer = { id: number; fullName: string; phone: string };
 
-const ROWS: Record<ReportKind, [string, string, string][]> = {
-  soil: [["ph", "pH", "6.2"], ["n", "Nitrojeni (N)", "Kidogo / Nzuri / Juu"], ["p", "Fosforasi (P)", ""], ["k", "Potasiamu (K)", ""]],
-  health: [], spray: [], map: [],
-};
-
 /** Send a finished report to a farmer. The same few questions for every type, plus the one or two that type needs. */
 const Reports = () => {
   const { L, day } = useL();
@@ -51,7 +46,6 @@ const Reports = () => {
     if (!file && !(kind === "map" && image)) return missing("Weka faili la ripoti (PDF, Word, Excel au picha).", "Attach the report file (PDF, Word, Excel or image).");
     if (kind === "map" && !x.acres) return missing("Andika ekari halisi za shamba.", "Enter the true acres of the farm.");
     const results: { k: string; v: string; level?: string }[] = [];
-    if (kind === "soil") ROWS.soil.forEach(([key, name]) => x[key]?.trim() && results.push({ k: name, v: x[key].trim(), level: key === "ph" ? "" : x[`${key}L`] || "" }));
     if (kind === "health") { if (x.problem?.trim()) results.push({ k: L("Tatizo", "Problem"), v: x.problem.trim() }); if (x.size) results.push({ k: L("Ukubwa", "How bad"), v: x.size }); }
     if (kind === "spray") { if (x.product?.trim()) results.push({ k: L("Bidhaa iliyotumika", "Product used"), v: x.product.trim() }); if (x.done) results.push({ k: L("Ekari zilizopuliziwa", "Acres sprayed"), v: x.done }); }
     if (kind === "map" && x.acres) results.push({ k: L("Ekari halisi", "True acres"), v: x.acres });
@@ -92,18 +86,6 @@ const Reports = () => {
 
           <Field label={L("Kichwa", "Title")}><input className={fieldClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === "soil" ? L("Mfano: Udongo wa shamba la bondeni", "e.g. Soil of the valley farm") : kind === "health" ? L("Mfano: Afya ya mahindi, wiki ya 6", "e.g. Maize health, week 6") : kind === "spray" ? L("Mfano: Kunyunyizia dawa ya viwavi", "e.g. Armyworm spraying") : L("Mfano: Ramani ya shamba la mjini", "e.g. Map of the town farm")} /></Field>
 
-          {kind === "soil" && (
-            <div className="grid grid-cols-2 gap-3">
-              {ROWS.soil.map(([key, name]) => (
-                <Field key={key} label={name}>
-                  <div className={key === "ph" ? "" : "grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2"}>
-                    <input inputMode="decimal" className={`${fieldClass} min-w-0`} value={x[key] ?? ""} onChange={set(key)} placeholder={key === "ph" ? "6.2" : L("Kiasi", "Amount")} />
-                    {key !== "ph" && <select aria-label={L("Kiwango", "Level")} className={`${fieldClass} min-w-0 px-2`} value={x[`${key}L`] ?? ""} onChange={set(`${key}L`)}><option value="">-</option><option value="low">{L("Chini", "Low")}</option><option value="good">{L("Nzuri", "Good")}</option><option value="high">{L("Juu", "High")}</option></select>}
-                  </div>
-                </Field>
-              ))}
-            </div>
-          )}
           {kind === "health" && (
             <>
               <Field label={L("Tatizo lililoonekana", "Problem found")}><input className={fieldClass} value={x.problem ?? ""} onChange={set("problem")} placeholder={L("Mfano: Viwavi jeshi kwenye mahindi", "e.g. Armyworm on maize")} /></Field>

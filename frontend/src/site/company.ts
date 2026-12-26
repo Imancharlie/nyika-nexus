@@ -4,8 +4,9 @@ export const COMPANY = {
   email: "info@nyikaventure.co.tz",
   site: "https://nyikaventure.co.tz",
   address: ["Wing A, 2nd Floor", "Plot No. 1401A, Chole Road", "Masaki, Dar es Salaam", "P.O. Box 20264"],
-  directions: "https://www.google.com/maps/dir/?api=1&destination=SWA+Energy%2C+Chole+Road%2C+Masaki%2C+Dar+es+Salaam%2C+Tanzania",
-  map: "https://www.google.com/maps?q=SWA+Energy,+Chole+Road,+Masaki,+Dar+es+Salaam,+Tanzania&z=15&output=embed",
+  /** The point is the Google plus code 774H+PP8, Chole Rd, Dar es Salaam. */
+  directions: "https://www.google.com/maps/dir/?api=1&destination=-6.743212%2C39.279328",
+  map: "https://www.google.com/maps?q=-6.743212,39.279328(Nyika+Venture+HQ)&z=16&output=embed",
   social: [
     ["Instagram", "https://www.instagram.com/nyikaventure_"],
     ["LinkedIn", "https://www.linkedin.com/in/nyika-venture-5b5715285"],

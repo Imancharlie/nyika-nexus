@@ -106,7 +106,7 @@ def after_create(order: ServiceRequest) -> None:
            f"/oda/{order.pk}",
            en=("We received your request",
                f"Request {order.code}, {pkg.name_en or pkg.name}. We check the day and the price, then answer you "
-               "here and by SMS."))
+               "here and by SMS."), sms=True)
     what = f"{pkg.name}, ekari {order.acres:g}, {order.farm_location}, {nice_day(order.preferred_date)}"
     what_en = f"{pkg.name_en or pkg.name}, {order.acres:g} acres, {order.farm_location}, {nice_day(order.preferred_date)}"
     tell_team("order", f"Oda mpya kutoka {user.full_name}", f"{order.code}: {what}. Simu {user.phone}",
@@ -115,7 +115,7 @@ def after_create(order: ServiceRequest) -> None:
     if order.trip_mode == "new" and order.group:
         tell_team("group", "Mkulima anaomba kufungua kundi", f"{order.group.place}, {nice_day(order.group.day)}",
                   "/admin/kampeni", en=("A farmer wants to open a group",
-                                        f"{order.group.place}, {nice_day(order.group.day)}"), sms=False)
+                                        f"{order.group.place}, {nice_day(order.group.day)}"))
     if order.trip_mode == "join" and order.group:
         tell_if_full(order.group)
 
@@ -135,6 +135,7 @@ def send_quote(order: ServiceRequest, *, again: bool = False) -> None:
     order.price = sum([order.work_cost or 0, order.product_cost or 0, order.transport_cost or 0, order.extra_cost])
     order.status = "imethibitishwa"
     order.quoted_at = timezone.now()
+    order.quote_seen_at = None
     order.hold_until = timezone.now() + timedelta(hours=AppSettings.load().hold_hours)
     order.save()
     day = nice_day(order.preferred_date)
@@ -168,8 +169,7 @@ def on_paid(payment) -> None:
                f"We received {money(payment.amount)} for order {order.code}. We come on {day}."), sms=True)
     tell_team("payment", f"{order.user.full_name} amelipa", f"{order.code}: {money(payment.amount)}, kazi ni {day}.",
               f"/admin/oda/{order.pk}",
-              en=(f"{order.user.full_name} has paid", f"{order.code}: {money(payment.amount)}, work is on {day}."),
-              sms=False)
+              en=(f"{order.user.full_name} has paid", f"{order.code}: {money(payment.amount)}, work is on {day}."))
 
 
 def cancel(order: ServiceRequest, reason: str = "", *, by_team: bool = False) -> None:
@@ -185,7 +185,7 @@ def cancel(order: ServiceRequest, reason: str = "", *, by_team: bool = False) ->
     else:
         tell_team("order", f"{order.user.full_name} ameghairi {order.code}", reason or "Hakutoa sababu.",
                   f"/admin/oda/{order.pk}", en=(f"{order.user.full_name} cancelled {order.code}",
-                                                reason or "No reason given."), sms=False)
+                                                reason or "No reason given."))
 
 
 def announce(campaign: Campaign) -> int:

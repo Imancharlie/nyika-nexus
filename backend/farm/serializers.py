@@ -198,6 +198,8 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
     nextCrop = serializers.CharField(source="next_crop", required=False, allow_blank=True, max_length=60)
     campaignId = serializers.PrimaryKeyRelatedField(source="campaign", required=False, allow_null=True,
                                                     queryset=Campaign.objects.filter(live=True))
+    # The farmer saw a campaign but chose "come just to me": no campaign applies, wherever the farm is.
+    soloVisit = serializers.BooleanField(write_only=True, required=False, default=False)
     groupId = serializers.PrimaryKeyRelatedField(source="group", required=False, allow_null=True,
                                                  queryset=TripGroup.objects.filter(status="open"))
     group = TripGroupSerializer(read_only=True)
@@ -209,6 +211,7 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
     extraReason = serializers.CharField(source="extra_reason", read_only=True)
     startTime = serializers.TimeField(source="start_time", read_only=True, format="%H:%M")
     quotedAt = serializers.DateTimeField(source="quoted_at", read_only=True)
+    quoteSeenAt = serializers.DateTimeField(source="quote_seen_at", read_only=True)
     holdUntil = serializers.DateTimeField(source="hold_until", read_only=True)
     otherDay = serializers.CharField(source="other_day", read_only=True)
     paidAt = serializers.DateTimeField(source="paid_at", read_only=True)
@@ -227,8 +230,8 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
         fields = ["id", "pk", "packageId", "packageName", "packageNameEn", "kind", "price", "status", "createdAt",
                   "preferredDate", "location", "farmLocation", "farmSize", "cropType", "notes", "farmId", "farmName",
                   "acres", "lat", "lng", "productId", "productName", "productText", "needsAdvice", "bring", "wants",
-                  "test", "samples", "nextCrop", "campaignId", "groupId", "group", "tripMode", "workCost",
-                  "productCost", "transportCost", "extraCost", "extraReason", "startTime", "quotedAt", "holdUntil",
+                  "test", "samples", "nextCrop", "campaignId", "soloVisit", "groupId", "group", "tripMode", "workCost",
+                  "productCost", "transportCost", "extraCost", "extraReason", "startTime", "quotedAt", "quoteSeenAt", "holdUntil",
                   "otherDay", "paidAt", "visitedAt", "reportDue", "hasStory", "reports", "payment", "expired", "cancelReason", "cancelledBy", "cancelledAt"]
         read_only_fields = ["price", "status"]
 
@@ -281,8 +284,9 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"productId": "Chagua cha kupulizia, au omba msaada."})
         attrs["location"] = attrs.get("location") or user.region
         where = f"{attrs.get('farm_location', '')} {attrs.get('location', '')}"
-        found = find_campaign(attrs.get("lat"), attrs.get("lng"), where)
-        asked = attrs.get("campaign")
+        solo = attrs.pop("soloVisit", False)
+        found = None if solo else find_campaign(attrs.get("lat"), attrs.get("lng"), where)
+        asked = None if solo else attrs.get("campaign")
         # A farmer who came from a campaign's page, and gave no point we can measure, is taken at their word.
         if not found and asked and distance_km(attrs.get("lat"), attrs.get("lng"), asked.lat, asked.lng) is None:
             found = asked

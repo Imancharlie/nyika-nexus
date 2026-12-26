@@ -1,13 +1,33 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Back, Button, Card, Chips, Hint, Load, Note } from "@/app/kit";
 import { useL } from "@/lib/l";
-import { prettyPhone } from "@/lib/api";
+import { fetchFile, prettyPhone } from "@/lib/api";
 import { formatTZS } from "@/lib/utils";
 import { adminApi, fmtDate, useAdminList, useAdminMutation } from "./lib";
 import type { Payment } from "@/types";
 
 type Row = Payment & { customer: { name: string; phone: string }; providerReference: string; providerMessage: string };
+
+/** The screenshot a farmer sent, fetched with the team's login because it is private. */
+const Proof = ({ id }: { id: number }) => {
+  const { L } = useL();
+  const [url, setUrl] = useState("");
+  const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!open || url) return;
+    let gone = "";
+    fetchFile(`/admin/payments/${id}/proof/`).then((b) => { gone = URL.createObjectURL(b); setUrl(gone); }).catch(() => setFailed(true));
+    return () => { if (gone) URL.revokeObjectURL(gone); };
+  }, [open, id, url]);
+  return (
+    <div className="flex flex-col gap-2">
+      <Button small look="soft" onClick={() => setOpen(!open)}>{open ? L("Ficha picha", "Hide the picture") : L("Angalia picha ya muamala", "See the transaction picture")}</Button>
+      {open && (failed ? <Hint>{L("Picha haikupatikana.", "The picture could not be loaded.")}</Hint> : url ? <img src={url} alt={L("Picha ya muamala", "Transaction picture")} className="max-h-[420px] w-full rounded-2xl object-contain bg-inset" /> : <Hint>{L("Inapakia…", "Loading…")}</Hint>)}
+    </div>
+  );
+};
 
 /** Payments. Lipa Namba and bank payments wait here until someone has seen the money arrive. */
 const Payments = () => {
@@ -34,8 +54,9 @@ const Payments = () => {
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-4 py-3">
                   <span className="text-[13px] text-muted-foreground">{METHOD[p.method] ?? p.method}</span>
-                  <span className="break-all text-[17px] font-semibold tracking-wide">{p.code || p.providerReference || p.reference}</span>
+                  <span className="break-all text-right text-[17px] font-semibold tracking-wide">{p.payerName || p.code || p.providerReference || p.reference}</span>
                 </div>
+                {p.hasProof && <Proof id={p.id} />}
                 {p.providerMessage && <Hint>{p.providerMessage}</Hint>}
                 {p.serviceRequestId && <Link to={`/admin/oda/${p.serviceRequestId}`} className="flex min-h-11 items-center text-sm font-bold text-brand">{L("Fungua oda", "Open the order")}</Link>}
                 {p.status === "inasubiri" && (

@@ -34,7 +34,7 @@ const Ripoti = () => {
           if (!r) return <Card>{L("Ripoti hii haipo.", "This report does not exist.")}</Card>;
           return (
             <>
-              <div><h2 className="text-[26px] font-medium leading-tight tracking-tight">{r.title}</h2><Hint className="mt-1">{day(r.createdAt)}, {L(KINDS[r.kind][0], KINDS[r.kind][1])}</Hint></div>
+              <div><h2 className="text-[26px] font-bold leading-[1.1] tracking-[-.035em]">{r.title}</h2><Hint className="mt-1">{day(r.createdAt)}, {L(KINDS[r.kind][0], KINDS[r.kind][1])}</Hint></div>
               <MapImage r={r} />
               {r.results.length > 0 && (
                 <Card className="flex flex-col gap-3">

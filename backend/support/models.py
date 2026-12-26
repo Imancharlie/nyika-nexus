@@ -36,3 +36,19 @@ class TicketMessage(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+
+class ContactMessage(models.Model):
+    """A message from the contact form on the landing page. Saved even if the email cannot be sent."""
+
+    name = models.CharField(max_length=120)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(max_length=200, blank=True)
+    message = models.TextField(max_length=3000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.phone or self.email})"

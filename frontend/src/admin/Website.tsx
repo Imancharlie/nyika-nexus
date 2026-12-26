@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Back, Button, Card, Chips, Face, Field, Hint, Load, Note, fieldClass } from "@/app/kit";
 import { useL } from "@/lib/l";
 import { adminApi, useAdminList, useAdminMutation, useAdminQuery } from "./lib";
@@ -10,6 +11,7 @@ const EMPTY: Draft = { name: "", about: "", text: "", textEn: "", consent: false
 
 const Numbers = () => {
   const { L } = useL();
+  const go = useNavigate();
   const q = useAdminQuery<{ site: SiteNumbers | null }>("/admin/settings/");
   const [f, setF] = useState<SiteNumbers | null>(null);
   useEffect(() => { if (q.data) setF({ customers: null, acres: null, regions: null, hours: "", hoursEn: "", ...q.data.site }); }, [q.data]);
@@ -26,7 +28,7 @@ const Numbers = () => {
         <Field label={L("Saa za ofisi (Kiswahili)", "Office hours (Swahili)")}><input className={fieldClass} value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} /></Field>
         <Field label={L("Saa za ofisi (English)", "Office hours (English)")}><input className={fieldClass} value={f.hoursEn} onChange={(e) => setF({ ...f, hoursEn: e.target.value })} /></Field>
       </div>
-      <Button small busy={save.isPending} onClick={() => save.mutate(f)}>{L("Hifadhi", "Save")}</Button>
+      <Button small busy={save.isPending} onClick={() => save.mutate(f, { onSuccess: () => go("/admin") })}>{L("Hifadhi", "Save")}</Button>
     </Card>
   );
 };

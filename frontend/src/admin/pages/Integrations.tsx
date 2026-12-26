@@ -83,7 +83,7 @@ const One = ({ item, check, onCheck, open, setOpen }: { item: Integration; check
       </div>
       {check && <Result check={check} />}
       {open && (
-        <form className="flex flex-col gap-3 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ config: values, secrets }, { onSuccess: (r) => { setSecrets({}); onCheck(r.check ?? null); } }); }}>
+        <form className="flex flex-col gap-3 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); save.mutate({ config: values, secrets }, { onSuccess: (r) => { setSecrets({}); onCheck(r.check ?? null); setOpen(false); } }); }}>
           {info.where && <Hint>{L("Funguo unazipata hapa:", "Get the keys here:")} <a className="font-semibold text-brand underline" href={info.where[0]} target="_blank" rel="noopener noreferrer">{info.where[1]}</a></Hint>}
           {item.publicFields.filter((f) => !HIDE.includes(f)).map((f) => (
             <Field key={f} label={L(...(LABEL[f] ?? [f, f]))}>

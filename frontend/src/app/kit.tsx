@@ -12,7 +12,7 @@ export const Page = ({ children, wide, className }: { children: ReactNode; wide?
 
 export const Title = ({ children, action }: { children: ReactNode; action?: ReactNode }) => (
   <div className="mt-2 flex items-center justify-between gap-3">
-    <h1 className="text-[34px] font-normal leading-tight tracking-[-.035em]">{children}</h1>
+    <h1 className="text-[30px] font-bold leading-[1.1] tracking-[-.04em] md:text-[34px]">{children}</h1>
     {action}
   </div>
 );
@@ -28,7 +28,7 @@ export const Back = ({ to, title, onClick, action }: { to?: string; title: React
   };
   return (
     <div className="flex min-h-12 items-center gap-2">
-      <button type="button" onClick={go} aria-label={L("Rudi", "Back")} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-card">
+      <button type="button" onClick={go} aria-label={L("Rudi", "Back")} className="press grid h-12 w-12 shrink-0 place-items-center rounded-full bg-card">
         <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={1.7} />
       </button>
       <h1 className="min-w-0 flex-1 text-lg font-semibold leading-tight">{title}</h1>
@@ -46,6 +46,11 @@ export const H2 = ({ children, to, link }: { children: ReactNode; to?: string; l
 
 export const Card = ({ children, className, as: Tag = "section" }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" }) => (
   <Tag className={cn("rounded-[18px] bg-card p-4", className)}>{children}</Tag>
+);
+
+/** The main button of a form stays above the bottom menu, so the thumb always reaches it. */
+export const StickyBar = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <div className={cn("sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-10 -mx-4 flex flex-col gap-2 bg-background/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:mx-0 lg:px-0", className)}>{children}</div>
 );
 
 export const Round = ({ children, tone = "brand" }: { children: ReactNode; tone?: "brand" | "amber" | "alert" }) => (
@@ -77,7 +82,7 @@ export const Row = ({ to, onClick, icon, title, sub, end, tone, className }: {
       {(to || onClick) && <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />}
     </>
   );
-  const cls = cn("flex min-h-[68px] w-full items-center gap-3 rounded-[18px] bg-card p-4 text-left", className);
+  const cls = cn("flex min-h-[68px] w-full items-center gap-3 rounded-[18px] bg-card p-4 text-left", (to || onClick) && "press", className);
   if (to) return <Link to={to} className={cls}>{inner}</Link>;
   if (onClick) return <button type="button" onClick={onClick} className={cls}>{inner}</button>;
   return <div className={cls}>{inner}</div>;
@@ -97,7 +102,7 @@ const buttonStyle = {
 type ButtonLook = { look?: keyof typeof buttonStyle; small?: boolean };
 const buttonClass = ({ look = "main", small }: ButtonLook, className?: string) =>
   cn(
-    "inline-flex items-center justify-center gap-2.5 rounded-2xl font-bold transition-colors disabled:opacity-50",
+    "press inline-flex items-center justify-center gap-2.5 rounded-2xl font-bold transition-colors disabled:opacity-50",
     small ? "min-h-11 px-4 text-sm" : "min-h-[54px] px-5 text-base",
     buttonStyle[look],
     className,
@@ -129,7 +134,7 @@ export const Chips = <T extends string>({ options, value, onChange, label, wrap 
           type="button"
           aria-pressed={on(o.v)}
           onClick={() => onChange(o.v)}
-          className={cn("min-h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold transition-colors", on(o.v) ? "bg-ink text-white" : "bg-card text-ink [.bg-card_&]:bg-inset")}
+          className={cn("press min-h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold transition-colors", on(o.v) ? "bg-ink text-white" : "bg-card text-ink [.bg-card_&]:bg-inset")}
         >
           {o.label}
         </button>
@@ -143,7 +148,7 @@ export const Choice = ({ on, onClick, title, sub, end, icon, multi, children }: 
   on: boolean; onClick: () => void; title: ReactNode; sub?: ReactNode; end?: ReactNode; icon?: ReactNode; multi?: boolean; children?: ReactNode;
 }) => (
   <div className={cn("rounded-[18px] border-2 bg-card transition-colors", on ? "border-brand" : "border-transparent")}>
-    <button type="button" role={multi ? "checkbox" : "radio"} aria-checked={on} onClick={onClick} className="flex min-h-[68px] w-full items-center gap-3 p-3.5 text-left">
+    <button type="button" role={multi ? "checkbox" : "radio"} aria-checked={on} onClick={onClick} className="press flex min-h-[68px] w-full items-center gap-3 p-3.5 text-left">
       {icon}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-base font-semibold leading-snug">{title}</span>
@@ -267,16 +272,30 @@ export const Lines = ({ rows }: { rows: { k: ReactNode; s?: ReactNode; v: ReactN
   </dl>
 );
 
+/** Grey shapes in the form of the page that is coming: a title, then cards with a picture and two lines. */
 export const Loading = () => {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setShow(true), 250);
+    const timer = window.setTimeout(() => setShow(true), 120);
     return () => window.clearTimeout(timer);
   }, []);
   const { L } = useL();
   return (
     <div role="status" aria-label={L("Inapakia", "Loading")} className="flex flex-col gap-3">
-      {show && [0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-[18px] bg-border/60" />)}
+      {show && (
+        <>
+          <div className="skeleton mt-2 h-8 w-2/5 rounded-xl" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex min-h-[88px] items-center gap-3 rounded-[18px] bg-card p-4">
+              <div className="skeleton h-11 w-11 shrink-0 rounded-full" />
+              <div className="flex flex-1 flex-col gap-2.5">
+                <div className="skeleton h-4 w-3/5 rounded-lg" />
+                <div className="skeleton h-3 w-4/5 rounded-lg" />
+              </div>
+            </div>
+          ))}
+        </>
+      )}
     </div>
   );
 };

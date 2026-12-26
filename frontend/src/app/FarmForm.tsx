@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ApiError } from "@/lib/api";
 import { CROPS, FERTILISERS, pick } from "@/lib/l";
-import { Back, Bars, Button, Chips, Field, Note, Stepper, fieldClass } from "./kit";
+import { Back, Bars, Button, Chips, Field, Note, Stepper, StickyBar, fieldClass } from "./kit";
+import { Confirm } from "./Confirm";
 import { LocationPicker, type Spot } from "./LocationPicker";
 import type { Farm } from "@/types";
 import { warn } from "@/lib/warn";
@@ -13,7 +14,11 @@ const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x
 
 /** A farm that was started and not finished. Kept on this phone so the home page can say "continue". */
 export const DRAFT = "agrimika-farm-draft";
-type Draft = { step: number; spot: Spot; name: string; acres: number; crops: string[]; ferts: string[]; years: string };
+type Draft = { step: number; spot: Spot; name: string; acres: number; crops: string[]; other?: string | null; ferts: string[]; years: string };
+
+const OTHER = "Mengine";
+/** Crops the farmer typed themselves ("Chai, Ndizi") become separate entries. */
+const splitOther = (text: string) => [...new Set(text.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean))];
 export const readDraft = (): Draft | null => {
   try { const d = JSON.parse(localStorage.getItem(DRAFT) ?? "null") as Draft | null; return d && d.step >= 1 ? d : null; } catch { return null; }
 };
@@ -32,25 +37,33 @@ export const FarmForm = ({ skip, farm, loading, lang, L, onDone, save, remove }:
   const [spot, setSpot] = useState<Spot>(draft?.spot ?? { place: farm?.place ?? "", lat: farm?.lat ?? null, lng: farm?.lng ?? null });
   const [name, setName] = useState(draft?.name ?? farm?.name ?? "");
   const [acres, setAcres] = useState(draft?.acres ?? farm?.acres ?? 1);
-  const [crops, setCrops] = useState<string[]>(draft?.crops ?? farm?.crops ?? []);
+  const known = (list: string[]) => list.filter((c) => c !== OTHER && CROPS.some((k) => k.v === c));
+  const typed = (list: string[]) => list.filter((c) => c !== OTHER && !CROPS.some((k) => k.v === c));
+  const startCrops = draft?.crops ?? farm?.crops ?? [];
+  const [crops, setCrops] = useState<string[]>(() => known(startCrops));
+  /** null = "Mengine" is off; otherwise the text the farmer typed for crops that are not in the list. */
+  const [other, setOther] = useState<string | null>(() => draft && "other" in draft ? draft.other ?? null : typed(startCrops).length || startCrops.includes(OTHER) ? typed(startCrops).join(", ") : null);
   const [ferts, setFerts] = useState<string[]>(draft?.ferts ?? farm?.fertilisers ?? []);
   const [years, setYears] = useState(draft?.years ?? farm?.years ?? "");
   const [error, setError] = useState("");
+  const [ask, setAsk] = useState(false);
   useEffect(() => {
     if (farm || loading) return;
-    const empty = step === 1 && !spot.place && spot.lat == null && !name && !crops.length && !ferts.length && !years;
+    const empty = step === 1 && !spot.place && spot.lat == null && !name && !crops.length && other === null && !ferts.length && !years;
     if (empty) localStorage.removeItem(DRAFT);
-    else localStorage.setItem(DRAFT, JSON.stringify({ step, spot, name, acres, crops, ferts, years } satisfies Draft));
-  }, [farm, loading, step, spot, name, acres, crops, ferts, years]);
+    else localStorage.setItem(DRAFT, JSON.stringify({ step, spot, name, acres, crops, other, ferts, years } satisfies Draft));
+  }, [farm, loading, step, spot, name, acres, crops, other, ferts, years]);
   if (loading) return null;
 
   const next = () => {
     setError("");
     if (step === 1 && !spot.place.trim() && spot.lat == null) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map."));
     if (step === 2 && !name.trim()) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Lipe shamba jina, mfano \"Shamba la bondeni\".", "Give the farm a name, for example \"Valley farm\"."));
-    if (step === 2 && crops.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Chagua zao moja au zaidi unalolima.", "Choose at least one crop you grow."));
+    const own = other === null ? [] : splitOther(other);
+    if (step === 2 && other !== null && own.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Andika jina la zao lako, au ondoa \"Mengine\".", "Type the name of your crop, or untick \"Other\"."));
+    if (step === 2 && crops.length + own.length === 0) return warn(L("Kuna kitu kimekosekana", "Something is missing"), L("Chagua zao moja au zaidi unalolima.", "Choose at least one crop you grow."));
     if (step < 3) return setStep(step + 1);
-    save.mutate({ id: farm?.id, name: name.trim(), place: spot.place.trim(), lat: spot.lat, lng: spot.lng, acres, crops, fertilisers: ferts, years }, {
+    save.mutate({ id: farm?.id, name: name.trim(), place: spot.place.trim(), lat: spot.lat, lng: spot.lng, acres, crops: [...crops, ...own.filter((c) => !crops.some((k) => k.toLowerCase() === c.toLowerCase()))], fertilisers: ferts, years }, {
       onSuccess: (f) => { localStorage.removeItem(DRAFT); toast.success(L(`${name} limehifadhiwa.`, `${name} saved.`)); onDone(f); },
       onError: (e) => warn(L("Shamba halijahifadhiwa", "The farm was not saved"), e instanceof ApiError ? e.message : L("Imeshindikana. Jaribu tena.", "It failed. Try again.")),
     });
@@ -67,7 +80,14 @@ export const FarmForm = ({ skip, farm, loading, lang, L, onDone, save, remove }:
           <Field label={L("Jina la shamba", "Farm name")}><input className={fieldClass} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("Mfano: Shamba la bondeni", "e.g. Valley farm")} /></Field>
           <Stepper value={acres} onChange={setAcres} min={0.5} step={0.5} word={L("ekari", "acres")} label={L("Ekari ngapi?", "How many acres?")} />
           <h3 className="text-[17px] font-semibold">{L("Unalima nini hapo?", "What do you grow there?")}</h3>
-          <Chips label={L("Mazao", "Crops")} value={crops} onChange={(v) => setCrops(toggle(crops, v))} options={CROPS.map((c) => ({ v: c.v, label: pick(CROPS, c.v, lang) }))} />
+          <Chips label={L("Mazao", "Crops")} value={other === null ? crops : [...crops, OTHER]}
+            onChange={(v) => (v === OTHER ? setOther(other === null ? "" : null) : setCrops(toggle(crops, v)))}
+            options={CROPS.map((c) => ({ v: c.v, label: pick(CROPS, c.v, lang) }))} />
+          {other !== null && (
+            <Field label={L("Zao lingine", "Other crop")} hint={L("Ukilima zaidi ya moja, tenganisha kwa koma.", "If you grow more than one, separate them with commas.")}>
+              <input className={fieldClass} autoFocus value={other} maxLength={120} onChange={(e) => setOther(e.target.value)} placeholder={L("Mfano: Chai, Ndizi", "e.g. Tea, Bananas")} />
+            </Field>
+          )}
         </div>
       )}
       {step === 3 && (
@@ -80,9 +100,13 @@ export const FarmForm = ({ skip, farm, loading, lang, L, onDone, save, remove }:
         </div>
       )}
       {error && <Note tone="alert">{error}</Note>}
-      <Button busy={save.isPending} onClick={next}>{step < 3 ? L("Endelea", "Continue") : L("Hifadhi shamba", "Save farm")}</Button>
-      {farm && step === 1 && (
-        <Button look="danger" busy={remove.isPending} onClick={() => { if (window.confirm(L("Futa shamba hili?", "Delete this farm?"))) remove.mutate(farm.id, { onSuccess: () => onDone() }); }}>{L("Futa shamba", "Delete farm")}</Button>
+      <StickyBar>
+        <Button busy={save.isPending} onClick={next}>{step < 3 ? L("Endelea", "Continue") : L("Hifadhi shamba", "Save farm")}</Button>
+      </StickyBar>
+      {farm && step === 1 && <Button look="danger" busy={remove.isPending} onClick={() => setAsk(true)}>{L("Futa shamba", "Delete farm")}</Button>}
+      {farm && (
+        <Confirm open={ask} onClose={() => setAsk(false)} title={L("Futa shamba hili?", "Delete this farm?")} text={L("Shamba hili litaondolewa kwenye akaunti yako.", "This farm will be removed from your account.")} yes={L("Futa", "Delete")}
+          onYes={() => remove.mutate(farm.id, { onSuccess: () => onDone() })} />
       )}
     </>
   );

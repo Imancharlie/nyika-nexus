@@ -256,6 +256,7 @@ class ServiceRequest(models.Model):
     extra_reason = models.CharField(max_length=160, blank=True)
     start_time = models.TimeField(null=True, blank=True)
     quoted_at = models.DateTimeField(null=True, blank=True)
+    quote_seen_at = models.DateTimeField(null=True, blank=True, help_text="When the farmer first opened the confirmed price")
     hold_until = models.DateTimeField(null=True, blank=True)
     other_day = models.CharField(max_length=120, blank=True, help_text="Another day suggested by farmer or team")
     paid_at = models.DateTimeField(null=True, blank=True)

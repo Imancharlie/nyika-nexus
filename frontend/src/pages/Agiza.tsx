@@ -6,14 +6,13 @@ import { usePackage } from "@/hooks/useApi";
 import { useCampaigns, useConfig, useFarms, useOrderSteps, usePlan, useSprayProducts } from "@/hooks/useField";
 import { ApiError } from "@/lib/api";
 import { warn } from "@/lib/warn";
-import { acreText, CROPS, isoDay, num, pick, useL, weekday } from "@/lib/l";
-import { formatTZS } from "@/lib/utils";
-import { Back, Bars, Button, Card, Choice, Chips, Field, Hint, Lines, Load, Note, Stepper, fieldClass } from "@/app/kit";
+import { acreText, CROPS, dateRange, isoDay, num, pick, useL, weekday, weekdayShort } from "@/lib/l";
+import { cn, formatTZS } from "@/lib/utils";
+import { Back, Bars, Button, Card, Choice, Chips, Field, Hint, Lines, Load, Note, Stepper, StickyBar, fieldClass } from "@/app/kit";
 import { LocationPicker, type Spot } from "@/app/LocationPicker";
 import { ProductChoice } from "@/app/ProductCard";
-import type { Farm, OrderDraft, OrderPlan, ServicePackage, SprayProduct } from "@/types";
+import type { Campaign, Farm, OrderDraft, OrderPlan, ServicePackage, SprayProduct } from "@/types";
 
-const NEXT_CROPS = CROPS.filter((c) => c.v !== "Mengine");
 const MAP_WANTS = [
   { v: "edge", sw: "Mipaka na ekari halisi", en: "True borders and acres" },
   { v: "slope", sw: "Miteremko", en: "Slopes" },
@@ -51,6 +50,42 @@ export const PriceCard = ({ plan, pkg }: { plan: OrderPlan; pkg: ServicePackage 
   );
 };
 
+/** Every day from today (or the first day) to the last day of the campaign: the only days we are in that place. */
+const campaignDays = (c: Campaign, today: string): string[] => {
+  const out: string[] = [];
+  const end = new Date(`${c.endsOn}T12:00`);
+  for (let d = new Date(`${(c.startsOn > today ? c.startsOn : today)}T12:00`); d <= end && out.length < 60; d.setDate(d.getDate() + 1)) out.push(isoDay(d));
+  return out;
+};
+
+const CampaignDays = ({ campaign, days, value, onPick }: { campaign: Campaign; days: string[]; value: string; onPick: (d: string) => void }) => {
+  const { L, lang, day } = useL();
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="rounded-[18px] bg-brand-tint p-4 text-brand-deep">
+        <p className="text-[13px] font-semibold uppercase tracking-wide">{L("Kampeni", "Campaign")}</p>
+        <p className="mt-0.5 text-[20px] font-semibold tracking-tight">{campaign.name}</p>
+        <p className="text-[15px] font-medium">{dateRange(campaign.startsOn, campaign.endsOn, lang)}</p>
+        <p className="mt-1.5 text-[13px] leading-snug opacity-80">{L("Tunakuwa hapa siku hizi tu, tukihudumia wakulima wengi pamoja ili gharama ishuke.", "We are here on these days only, serving many farmers together to bring the cost down.")}</p>
+      </div>
+      <h3 className="text-[17px] font-semibold">{L("Chagua siku yako", "Pick your day")}</h3>
+      <div role="radiogroup" aria-label={L("Siku za kampeni", "Campaign days")} className="grid grid-cols-3 gap-2.5 min-[400px]:grid-cols-4">
+        {days.map((d) => {
+          const on = value === d;
+          return (
+            <button key={d} type="button" role="radio" aria-checked={on} onClick={() => onPick(d)}
+              className={cn("press flex min-h-[84px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-1 py-2 transition-colors", on ? "border-brand bg-brand text-white" : "border-transparent bg-card text-ink")}>
+              <span className={cn("text-[12px] font-semibold tracking-wide", on ? "text-white/85" : "text-muted-foreground")}>{weekdayShort(d, lang)}</span>
+              <span className="text-[26px] font-semibold leading-none tabular-nums">{Number(d.slice(8))}</span>
+              <span className={cn("text-[12px] font-medium", on ? "text-white/85" : "text-muted-foreground")}>{day(d).split(" ")[1]?.slice(0, 3)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const Agiza = () => {
   const { id } = useParams();
   const [params] = useSearchParams();
@@ -77,6 +112,7 @@ const Agiza = () => {
   const [samples, setSamples] = useState(1);
   const [nextCrop, setNextCrop] = useState("");
   const [mode, setMode] = useState<"own" | "join" | "new">("own");
+  const [solo, setSolo] = useState(false); // came from a campaign but wants us to come just to them
   const [groupId, setGroupId] = useState<number | null>(null);
   const [date, setDate] = useState("");
   const [notes, setNotes] = useState("");
@@ -89,15 +125,20 @@ const Agiza = () => {
   const draft: OrderDraft | null = useMemo(() => pkg && {
     packageId: pkg.id, farmId: farm?.id ?? null, farmLocation: farm ? undefined : spot.place, lat: farm?.lat ?? spot.lat, lng: farm?.lng ?? spot.lng,
     acres, cropType: crop, productId: productId ?? undefined, productText: other, needsAdvice: helping, bring, wants, test: pkg.kind === "soil" ? test : undefined,
-    samples: pkg.kind === "soil" ? samples : undefined, nextCrop, campaignId: asked?.id ?? null, tripMode: ownDay ? "own" : mode,
+    samples: pkg.kind === "soil" ? samples : undefined, nextCrop: nextCrop.trim(), campaignId: asked && !solo ? asked.id : null, soloVisit: !!asked && solo, tripMode: ownDay || asked ? "own" : mode,
     groupId: !ownDay && mode === "join" ? groupId : null, preferredDate: date || undefined, notes,
-  }, [pkg, farm, spot, acres, crop, productId, other, helping, bring, wants, test, samples, nextCrop, asked, ownDay, mode, groupId, date, notes]);
+  }, [pkg, farm, spot, acres, crop, productId, other, helping, bring, wants, test, samples, nextCrop, asked, solo, ownDay, mode, groupId, date, notes]);
 
   const planOn = !!draft && (!!farm || !!spot.place.trim() || spot.lat != null) && step >= 3;
   const plan = usePlan(draft ?? ({} as OrderDraft), planOn);
   const live = plan.data?.campaign ?? null;
   const groups = plan.data?.groups ?? [];
   const spray = pkg?.kind === "spray";
+  // The campaign this order falls in: the one the farm is near, or (until we know) the one the farmer came from.
+  const campaign = solo ? null : live ?? (plan.data ? null : asked ?? null);
+  // The farm was measured and it is not in the campaign area: the campaign does not apply to this order at all.
+  const outside = !!asked && !!plan.data && !live;
+  const cDays = solo || outside ? [] : campaign ?? asked ? campaignDays((campaign ?? asked)!, isoDay(new Date())) : [];
   const products = useSprayProducts(spray ? pkg?.use || "pest" : undefined);
   const shown = (products.data ?? []).filter((p) => !crop || p.crops.length === 0 || p.crops.includes(crop));
 
@@ -109,19 +150,38 @@ const Agiza = () => {
 
   const stop = (text: string, enText: string) => { warn(L("Kuna kitu kimekosekana", "Something is missing"), L(text, enText)); };
 
-  const next = () => {
-    if (step === 1) {
-      if (!placeOk) return stop("Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map.");
-      if (spray && !crop) return stop("Chagua zao litakalopuliziwa.", "Choose the crop to be sprayed.");
+  /** What is missing on a step, or null when it is fine. Checked before moving on and again before sending. */
+  const missing = (n: number): [string, string] | null => {
+    if (n === 1) {
+      if (!placeOk) return ["Tuambie shamba liko wapi. Andika jina la kijiji au eneo, au gusa ramani.", "Tell us where the farm is. Type a village or place, or tap the map."];
+      if (!(acres > 0)) return ["Tuambie ni ekari ngapi.", "Tell us how many acres."];
+      if (spray && !crop) return ["Chagua zao litakalopuliziwa.", "Choose the crop to be sprayed."];
     }
-    if (step === 2 && spray && bring === "agrimika" && !productId && !other.trim() && !helping) return stop("Chagua cha kupulizia, andika jina lake, au chagua kwamba mtaalamu wetu akuchagulie.", "Choose what to spray, type its name, or let our expert choose for you.");
-    if (step === 3 && !date && !(mode === "join" && groupId)) return stop("Chagua siku unayotaka tuje, au chagua safari ya kikundi.", "Pick the day you want us to come, or join a group trip.");
+    if (n === 2 && spray && bring === "agrimika" && !productId && !other.trim() && !helping) return ["Chagua cha kupulizia, andika jina lake, au chagua kwamba mtaalamu wetu akuchagulie.", "Choose what to spray, type its name, or let our expert choose for you."];
+    if (n === 2 && pkg?.kind === "map" && wants.length === 0) return ["Chagua angalau kitu kimoja unachotaka kujua.", "Choose at least one thing you want to know."];
+    if (n === 3) {
+      if (asked && !date && outside) return ["Chagua siku unayotaka tuje.", "Pick the day you want us to come."];
+      if (asked && !date) return ["Chagua siku, au chagua \"Tuje kwangu tu\" ili uchague siku yako.", "Pick a day, or choose \"Come just to me\" to pick your own day."];
+      if (!date && !(mode === "join" && groupId)) return ["Chagua siku unayotaka tuje, au chagua safari ya kikundi.", "Pick the day you want us to come, or join a group trip."];
+      if (cDays.length && !solo && (ownDay || mode !== "join") && !cDays.includes(date)) return ["Chagua siku moja kati ya siku za kampeni.", "Pick one of the campaign days."];
+      if (date && date < today) return ["Siku uliyochagua imepita. Chagua ya leo au ijayo.", "That day has passed. Pick today or a later day."];
+    }
+    return null;
+  };
+
+  const next = () => {
+    const m = missing(step);
+    if (m) return stop(...m);
     setStep(step + 1);
     window.scrollTo(0, 0);
   };
 
   const send = () => {
     if (!draft) return;
+    for (const n of [1, 2, 3]) {
+      const m = missing(n);
+      if (m) { setStep(n); window.scrollTo(0, 0); return stop(...m); }
+    }
     steps.create.mutate({ ...draft, preferredDate: date || undefined }, {
       onSuccess: (o) => { toast.success(L("Ombi limetumwa.", "Request sent.")); navigate(`/oda/${o.pk}`, { replace: true, state: { fresh: true } }); },
       onError: (e) => warn(L("Ombi halijatumwa", "Request not sent"), e instanceof ApiError ? e.message : L("Hatukuweza kutuma. Jaribu tena.", "We could not send it. Try again.")),
@@ -143,8 +203,8 @@ const Agiza = () => {
       {pkg && (
         <>
           <Bars total={4} done={step} />
-          <h2 className="mt-1 text-[26px] font-medium tracking-tight">{heading}</h2>
-          {asked && <Note tone="good">{L(`Kampeni ya ${asked.name}: usafiri ni bure siku zake.`, `${asked.name} campaign: transport is free on its days.`)}</Note>}
+          <h2 className="mt-1 text-[26px] font-bold leading-[1.1] tracking-[-.035em]">{heading}</h2>
+          {asked && !solo && !outside && <Note tone="good">{L(`Kampeni ya ${asked.name}: usafiri ni bure siku zake.`, `${asked.name} campaign: transport is free on its days.`)}</Note>}
 
           {step === 1 && (
             <div className="flex flex-col gap-4">
@@ -162,7 +222,7 @@ const Agiza = () => {
               {spray && (
                 <div className="flex flex-col gap-2">
                   <h3 className="text-[17px] font-semibold">{L("Zao gani?", "Which crop?")}</h3>
-                  <Chips label={L("Zao", "Crop")} value={crop} onChange={setCrop} options={CROPS.map((c) => ({ v: c.v, label: pick(CROPS, c.v, lang) }))} />
+                  <Chips label={L("Zao", "Crop")} value={crop} onChange={setCrop} options={[...(farm?.crops ?? []).filter((c) => !CROPS.some((k) => k.v === c)), ...CROPS].map((c) => typeof c === "string" ? { v: c, label: c } : { v: c.v, label: pick(CROPS, c.v, lang) })} />
                 </div>
               )}
             </div>
@@ -226,13 +286,40 @@ const Agiza = () => {
               <Choice on={test === "basic"} onClick={() => setTest("basic")} title={L("Kipimo cha msingi", "Basic test")} sub="pH, N, P, K" end={config?.soilBasic ? formatTZS(config.soilBasic) : undefined} />
               <Choice on={test === "full"} onClick={() => setTest("full")} title={L("Kipimo kamili", "Full test")} sub={L("Pamoja na viini vidogo", "Plus micronutrients")} end={config?.soilFull ? formatTZS(config.soilFull) : undefined} />
                             <Stepper value={samples} onChange={setSamples} max={50} word={L("sampuli", "samples")} label={L("Sampuli ngapi?", "How many samples?")} />
-              <h3 className="mt-1 text-[17px] font-semibold">{L("Utapanda nini baadaye?", "What will you plant next?")}</h3>
-              <Chips label={L("Zao lijalo", "Next crop")} value={nextCrop} onChange={(v) => setNextCrop(nextCrop === v ? "" : v)} options={NEXT_CROPS.map((c) => ({ v: c.v, label: pick(CROPS, c.v, lang) }))} />
-              <Hint>{L("Ruka kama bado hujaamua.", "Skip if you have not decided.")}</Hint>
+              <Field label={L("Utapanda nini baadaye? (si lazima)", "What will you plant next? (optional)")} hint={L("Ruka kama bado hujaamua.", "Skip if you have not decided.")}>
+                <input className={fieldClass} maxLength={60} value={nextCrop} onChange={(e) => setNextCrop(e.target.value)} placeholder={L("Mfano: Mahindi", "e.g. Maize")} />
+              </Field>
             </div>
           )}
 
-          {step === 3 && (
+          {step === 3 && asked && (
+            <div className="flex flex-col gap-3">
+              {outside && (
+                <>
+                  <Note>{L(`Kampeni ya ${asked.name} haifiki shamba lako. Chagua siku yoyote, usafiri unalipiwa.`, `The ${asked.name} campaign does not reach your farm. Pick any day; transport is charged.`)}</Note>
+                  <Field label={L("Siku unayotaka", "Day you want")} hint={L("Tunathibitisha au kupendekeza nyingine.", "We confirm or suggest another.")}>
+                    <input type="date" min={today} className={fieldClass} value={date} onChange={(e) => setDate(e.target.value)} />
+                  </Field>
+                </>
+              )}
+              {!outside && !solo && (
+                cDays.length > 0
+                  ? <CampaignDays campaign={asked} days={cDays} value={date} onPick={setDate} />
+                  : <Note tone="amber">{L("Siku za kampeni hii zimepita. Chagua \"Tuje kwangu tu\".", "This campaign's days have passed. Choose \"Come just to me\".")}</Note>
+              )}
+              {!outside && <Choice on={solo} onClick={() => { setSolo(!solo); setDate(""); setMode("own"); setGroupId(null); }} title={L("Tuje kwangu tu", "Come just to me")} sub={L("Chagua siku yoyote. Usafiri unalipiwa.", "Pick any day. Transport is charged.")} />}
+              {solo && !outside && (
+                <>
+                  <Note>{L("Hii haihusiani na kampeni: usafiri wa droni unalipiwa. Tunathibitisha siku au kupendekeza nyingine.", "This is outside the campaign: drone transport is charged. We confirm the day or suggest another.")}</Note>
+                  <Field label={L("Siku unayotaka", "Day you want")}>
+                    <input type="date" min={today} className={fieldClass} value={date} onChange={(e) => setDate(e.target.value)} />
+                  </Field>
+                </>
+              )}
+            </div>
+          )}
+
+          {step === 3 && !asked && (
             <div className="flex flex-col gap-3">
               {ownDay ? (
                 <Hint>{L(`Kuanzia ekari ${config?.ownDayAcres ?? 10}, unachagua siku yako.`, `From ${config?.ownDayAcres ?? 10} acres, you pick your own day.`)}</Hint>
@@ -251,11 +338,14 @@ const Agiza = () => {
                   <Choice on={mode === "own"} onClick={() => { setMode("own"); setGroupId(null); setDate(""); }} title={L("Tuje kwangu tu", "Come just to me")} sub={L("Usafiri unalipiwa.", "Transport is charged.")} />
                 </>
               )}
-              {(ownDay || mode !== "join") && (
+              {asked && plan.data && !live && <Note>{L(`Shamba lako liko nje ya eneo la kampeni ya ${asked.name}, kwa hiyo usafiri unalipiwa.`, `Your farm is outside the ${asked.name} campaign area, so transport is charged.`)}</Note>}
+              {(ownDay || mode !== "join") && (campaign && cDays.length > 0 ? (
+                <CampaignDays campaign={campaign} days={cDays} value={date} onPick={setDate} />
+              ) : (
                 <Field label={L("Siku unayotaka", "Day you want")} hint={L("Tunathibitisha au kupendekeza nyingine.", "We confirm or suggest another.")}>
                   <input type="date" min={today} className={fieldClass} value={date} onChange={(e) => setDate(e.target.value)} />
                 </Field>
-              )}
+              ))}
             </div>
           )}
 
@@ -278,11 +368,11 @@ const Agiza = () => {
             </div>
           )}
 
-          <div className="sticky bottom-[calc(70px+env(safe-area-inset-bottom))] z-10 -mx-4 flex items-center gap-3 bg-background/95 px-4 py-3 backdrop-blur md:bottom-0">
+          <StickyBar className="flex-row items-center gap-3">
             {step >= 3 && plan.data && <span className="min-w-0 flex-1 text-lg font-bold tabular-nums">{formatTZS(plan.data.total)}</span>}
             {step < 4 ? <Button className="flex-1" onClick={next}>{L("Endelea", "Continue")}</Button>
               : <Button className="flex-1" busy={steps.create.isPending} onClick={send}>{L("Tuma ombi", "Send request")}</Button>}
-          </div>
+          </StickyBar>
         </>
       )}
     </>

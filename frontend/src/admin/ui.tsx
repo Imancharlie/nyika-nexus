@@ -19,7 +19,7 @@ const useShowAfter = (active: boolean, delay = 320) => {
 
 export const PageTitle = ({ title, action }: { title: string; action?: ReactNode }) => (
   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-    <h1 className="text-[28px] font-normal tracking-[-.035em]">{tr(title)}</h1>
+    <h1 className="text-[28px] font-bold leading-[1.1] tracking-[-.04em]">{tr(title)}</h1>
     {action}
   </div>
 );

@@ -5,6 +5,7 @@ export const authError = (err: unknown, L: (sw: string, en: string) => string, w
   const status = err instanceof ApiError ? err.status : -1;
   if (status === 0) return L("Hakuna mtandao. Jaribu tena.", "No connection. Try again.");
   if (status === 429) return L("Umejaribu mara nyingi. Subiri kidogo kisha jaribu tena.", "Too many tries. Wait a while, then try again.");
+  if (status === 500 || status === 502 || status === 504) return L("Seva haipatikani kwa sasa. Jaribu tena baada ya muda.", "The server cannot be reached right now. Try again in a moment.");
   if (status === 503) return L("SMS haikutumwa. Jaribu tena au wasiliana nasi.", "The SMS was not sent. Try again or contact us.");
   if (status === 400 && wrong) return wrong;
   return L("Kuna tatizo. Jaribu tena.", "Something went wrong. Try again.");

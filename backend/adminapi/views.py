@@ -10,6 +10,7 @@ from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from django.http import FileResponse, Http404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -192,7 +193,7 @@ class OrderAdminViewSet(ManagerMixin, mixins.ListModelMixin, mixins.RetrieveMode
         order = serializer.save()
         if order.status != before:
             label = dict(Order.STATUSES)[order.status]
-            notify(order.user, "oda", f"Oda {order.code}: {label}", f"Hali ya oda yako sasa ni: {label}.", "/bidhaa/oda")
+            notify(order.user, "oda", f"Oda {order.code}: {label}", f"Hali ya oda yako sasa ni: {label}.", "/")
 
     @action(detail=True, methods=["post"], url_path="mark-paid")
     def mark_paid(self, request, pk=None):
@@ -231,6 +232,17 @@ class PaymentAdminViewSet(ManagerMixin, viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return Payment.objects.select_related("user", "order")
+
+    @action(detail=True, methods=["get"])
+    def proof(self, request, pk=None):
+        """The screenshot the farmer sent. Private: only the team sees it."""
+        payment = self.get_object()
+        if not payment.proof:
+            raise Http404
+        try:
+            return FileResponse(payment.proof.open("rb"))
+        except FileNotFoundError:
+            raise Http404 from None
 
     @action(detail=True, methods=["post"], url_path="mark-paid")
     def mark_paid(self, request, pk=None):
@@ -399,7 +411,9 @@ class ServiceRequestAdminViewSet(ManagerMixin, mixins.ListModelMixin, mixins.Ret
     def quote(self, request, pk=None):
         self._manager_only()
         order = self.get_object()
-        if order.status not in {"inasubiri", "imethibitishwa"}:
+        if order.status == "imethibitishwa":
+            raise ValidationError({"detail": "Bei ya oda hii imeshatumwa kwa mkulima."})
+        if order.status != "inasubiri":
             raise ValidationError({"detail": "Bei ya oda hii haiwezi kubadilishwa tena."})
         if order.payments.filter(status="inasubiri").exists():
             raise ValidationError({"detail": "Mkulima ametuma malipo. Angalia Malipo kwanza."})
@@ -455,7 +469,7 @@ class ServiceRequestAdminViewSet(ManagerMixin, mixins.ListModelMixin, mixins.Ret
         order.save()
         notify(order.user, "huduma", "Kazi ya shambani imekamilika",
                f"Oda {order.code}. Tunaandaa ripoti yako, utaiona kwenye Shamba Langu.", f"/oda/{order.pk}",
-               en=("The field work is done", f"Order {order.code}. We are preparing your report for My Farm."))
+               en=("The field work is done", f"Order {order.code}. We are preparing your report for My Farm."), sms=True)
         return self._answer()
 
 
@@ -639,7 +653,7 @@ class ConsultationAdminViewSet(StaffMixin, mixins.ListModelMixin, viewsets.Gener
         consultation.replied_at = timezone.now()
         consultation.save()
         who = consultation.expert.name if consultation.expert else "Mtaalamu wa AGRIMIKA"
-        notify(consultation.user, "ushauri", f"Ushauri kutoka kwa {who}", text[:140], "/ushauri")
+        notify(consultation.user, "ushauri", f"Ushauri kutoka kwa {who}", text[:140], "/ushauri", sms=True)
         return Response(self.get_serializer(consultation).data)
 
 
@@ -671,7 +685,7 @@ class TicketAdminViewSet(StaffMixin, mixins.ListModelMixin, mixins.RetrieveModel
         message = TicketMessage.objects.create(ticket=ticket, author=request.user, body=body[:3000], from_staff=True)
         ticket.status = "imejibiwa"
         ticket.save(update_fields=["status", "updated_at"])
-        notify(ticket.user, "msaada", f"Jibu: {ticket.subject}", body[:140], f"/msaada/{ticket.pk}")
+        notify(ticket.user, "msaada", f"Jibu: {ticket.subject}", body[:140], f"/msaada/{ticket.pk}", sms=True)
         return Response(TicketMessageSerializer(message).data, status=status.HTTP_201_CREATED)
 
 

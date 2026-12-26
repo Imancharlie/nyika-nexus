@@ -89,7 +89,7 @@ const LearningDetails = () => {
         {user?.isStaff && <Link to={`/admin/makala/${article.id}`} className="ml-auto flex min-h-11 items-center gap-1.5 text-sm font-bold text-brand"><Pencil className="h-4 w-4" /> {L("Badilisha", "Edit")}</Link>}
       </div>
 
-      <h1 className="text-[28px] font-medium leading-tight tracking-tight">{L(article.title, article.titleEn)}</h1>
+      <h1 className="text-[28px] font-bold leading-[1.12] tracking-[-.035em]">{L(article.title, article.titleEn)}</h1>
       <p className="mt-2 text-[14px] text-muted-foreground">{L(article.description, article.descriptionEn)}</p>
 
       {article.image && (

@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from farm.models import notify
+from farm.models import notify, private_storage
 
 PRODUCT_CATEGORIES = [
     ("mbegu", "Mbegu"),
@@ -13,6 +13,12 @@ PRODUCT_CATEGORIES = [
     ("dawa", "Dawa"),
     ("mifugo", "Mifugo"),
 ]
+
+
+def proof_path(instance, filename: str) -> str:
+    """Random name: a payment screenshot must not be guessable from its address."""
+    ext = filename.rsplit(".", 1)[-1].lower()[:5] if "." in filename else "jpg"
+    return f"proofs/{secrets.token_hex(16)}.{ext}"
 
 
 class Product(models.Model):
@@ -109,6 +115,9 @@ class Payment(models.Model):
                                         related_name="payments")
     # The code from the farmer's payment SMS or bank slip, for payments the team checks by hand.
     payer_code = models.CharField(max_length=60, blank=True)
+    # For Lipa Namba and bank: the name on the account that paid, and/or a screenshot of the transaction.
+    payer_name = models.CharField(max_length=120, blank=True)
+    proof = models.ImageField(upload_to=proof_path, storage=private_storage, blank=True, null=True)
     reference = models.CharField(max_length=20, unique=True, editable=False)
     amount = models.PositiveIntegerField()
     phone = models.CharField(max_length=16)

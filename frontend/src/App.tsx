@@ -9,7 +9,7 @@ import { CartProvider } from "@/context/CartContext";
 import { LanguageProvider } from "@/i18n/LanguageContext";
 import { AppShell, GuestOnly, RequireStaff } from "@/components/RouteGuards";
 import Prompts from "@/app/Prompts";
-import WarnHost from "@/app/WarnHost";
+import { startCache } from "@/lib/cache";
 
 import Login from "@/pages/auth/Login";
 
@@ -37,7 +37,6 @@ const Search = lazy(() => import("@/pages/Search"));
 const Bidhaa = lazy(() => import("@/pages/Bidhaa"));
 const Kikapu = lazy(() => import("@/pages/Kikapu"));
 const OmbaOda = lazy(() => import("@/pages/OmbaOda"));
-const DukaOda = lazy(() => import("@/pages/DukaOda"));
 const Lipia = lazy(() => import("@/pages/Lipia"));
 const Vikundi = lazy(() => import("@/pages/Vikundi"));
 const GroupDetail = lazy(() => import("@/pages/GroupDetail"));
@@ -63,7 +62,6 @@ const Team = lazy(() => import("@/admin/Team"));
 const Reports = lazy(() => import("@/admin/Reports"));
 const ArticleEditor = lazy(() => import("@/admin/ArticleEditor"));
 const AdminUsers = lazy(() => import("@/admin/pages/Users"));
-const AdminOrders = lazy(() => import("@/admin/pages/Orders"));
 const AdminPayments = lazy(() => import("@/admin/Payments"));
 const AdminProducts = lazy(() => import("@/admin/pages/Products"));
 const AdminConsultations = lazy(() => import("@/admin/pages/Consultations"));
@@ -73,8 +71,9 @@ const AdminSms = lazy(() => import("@/admin/pages/Sms"));
 const AdminIntegrations = lazy(() => import("@/admin/pages/Integrations"));
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { staleTime: 30_000, gcTime: 24 * 3600 * 1000, retry: 1, refetchOnWindowFocus: false } },
 });
+startCache(queryClient);
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
@@ -86,7 +85,6 @@ const App = () => (
             <Sonner position="top-center" />
             <BrowserRouter>
               <Prompts />
-              <WarnHost />
               <Suspense fallback={null}>
                 <Routes>
                   <Route path="/jisajili" element={<GuestOnly><Signup /></GuestOnly>} />
@@ -111,7 +109,6 @@ const App = () => (
                       <Route path="makala/:id" element={<ArticleEditor />} />
                       <Route element={<OldPage />}>
                         <Route path="users" element={<AdminUsers />} />
-                        <Route path="orders" element={<AdminOrders />} />
                         <Route path="products" element={<AdminProducts />} />
                         <Route path="consultations" element={<AdminConsultations />} />
                         <Route path="content" element={<AdminContent />} />
@@ -133,7 +130,6 @@ const App = () => (
                     <Route path="/shamba/:id/hariri" element={<FarmSetup />} />
                     <Route path="/shamba/ripoti/:id" element={<Ripoti />} />
                     <Route path="/oda/:pk" element={<Order />} />
-                    <Route path="/bidhaa/oda" element={<DukaOda />} />
                     <Route path="/ushauri" element={<Consultation />} />
                     <Route path="/mshauri" element={<Mshauri />} />
                     <Route path="/wataalamu" element={<Experts />} />

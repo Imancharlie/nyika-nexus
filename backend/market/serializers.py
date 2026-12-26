@@ -41,11 +41,16 @@ class PaymentSerializer(serializers.ModelSerializer):
     paidAt = serializers.DateTimeField(source="paid_at", read_only=True)
     serviceRequestId = serializers.IntegerField(source="service_request_id", read_only=True)
     code = serializers.CharField(source="payer_code", read_only=True)
+    payerName = serializers.CharField(source="payer_name", read_only=True)
+    hasProof = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
         fields = ["id", "reference", "orderId", "orderCode", "amount", "phone", "description", "status", "method",
-                  "createdAt", "paidAt", "serviceRequestId", "code"]
+                  "createdAt", "paidAt", "serviceRequestId", "code", "payerName", "hasProof"]
+
+    def get_hasProof(self, obj):
+        return bool(obj.proof)
 
     def get_orderCode(self, obj):
         return obj.order.code if obj.order_id else obj.service_request.code if obj.service_request_id else None

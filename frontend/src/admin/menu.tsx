@@ -1,4 +1,4 @@
-import { Smartphone, BarChart3, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Smartphone, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useL } from "@/lib/l";
 import { useWork } from "./AdminHome";
@@ -37,7 +37,6 @@ export const useManageMenu = () => {
       { to: "/admin/users", icon: <Users />, sw: "Watumiaji", en: "Users", show: manager },
       { to: "/admin/sms", icon: <Bell />, sw: "SMS na matangazo", en: "SMS and announcements", show: manager },
       { to: "/admin/integrations", icon: <KeyRound />, sw: "Funguo za huduma (API)", en: "Service keys (API)", sub: ["Snippe, SMS, arifa, Mshauri", "Snippe, SMS, notifications, advisor"], show: manager },
-      { to: "/admin/orders", icon: <BarChart3 />, sw: "Duka", en: "Shop orders", show: money },
     ] },
   ];
   return groups.map((g) => ({ ...g, rows: g.rows.filter((r) => r.show).map((r) => ({ ...r, label: L(r.sw, r.en) })) })).filter((g) => g.rows.length > 0);

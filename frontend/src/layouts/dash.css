@@ -15,8 +15,8 @@
   --line: #dfe2e4;
   --chip: #eef0f1;
   --accent: rgb(var(--brand));
-  --display: "Manrope Variable", "Manrope", system-ui, sans-serif;
-  --sans: "Manrope Variable", "Manrope", system-ui, sans-serif;
+  --display: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   min-height: 100svh;
   background: var(--bg);
   color: var(--text);

@@ -6,7 +6,7 @@ import { useArticles, useCategories } from "@/hooks/useApi";
 import { useCampaigns, useFarms } from "@/hooks/useField";
 import { useServiceRequests } from "@/hooks/useApi";
 import { acreText, useL, num } from "@/lib/l";
-import { Bars, ButtonLink, Card, H2, Loading, Photo, Row, Title } from "@/app/kit";
+import { Bars, ButtonLink, Card, H2, Loading, Photo, Row } from "@/app/kit";
 import { OrderCard } from "@/app/orders";
 import { readDraft } from "@/app/FarmForm";
 import { CampaignSlide, HeroSlide, Slides } from "@/app/campaigns";
@@ -135,7 +135,10 @@ export const FarmerHome = () => {
 
   return (
     <>
-      <Title>{greeting(L)}, {user?.firstName || user?.username}</Title>
+      <div className="mt-2 flex flex-col gap-0.5">
+        <p className="text-[16px] font-medium text-muted-foreground">{greeting(L)}</p>
+        <h1 className="text-[32px] font-bold leading-[1.08] tracking-[-.04em]">{user?.firstName || user?.username}</h1>
+      </div>
 
       {camps.isLoading ? <div aria-hidden="true" className="h-[230px] rounded-[20px] bg-card md:h-[300px]" /> : !camps.data?.length ? <Hero /> : (
         <Slides label={L("Kampeni", "Campaigns")}>

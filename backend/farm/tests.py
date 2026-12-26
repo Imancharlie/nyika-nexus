@@ -19,6 +19,7 @@ from accounts.models import User
 from integrations.models import IntegrationSetting, PushSubscription
 from market.models import Payment
 
+from . import orders
 from .models import AppSettings, Campaign, Farm, Notification, ServicePackage, ServiceRequest, SprayProduct, TripGroup
 
 SECRET = "whsec_test_value"
@@ -91,6 +92,23 @@ class OrderTests(Base):
         later = self.order(preferredDate=str(self.day + timedelta(days=5)))
         self.assertEqual(later.transport_cost, 30000)
 
+    def test_come_just_to_me_ignores_the_campaign_even_on_its_days(self):
+        Campaign.objects.create(id="k", name="Dumila", region="Morogoro", starts_on=self.day, ends_on=self.day,
+                                live=True)
+        solo = self.order(soloVisit=True)
+        self.assertIsNone(solo.campaign)
+        self.assertEqual(solo.transport_cost, 30000)
+
+    def test_a_sent_price_cannot_be_sent_again_and_shows_when_the_farmer_saw_it(self):
+        order = self.order()
+        orders.send_quote(order)
+        order.refresh_from_db()
+        self.assertIsNone(order.quote_seen_at)
+        self.api.get(f"/api/service-requests/{order.pk}/")
+        order.refresh_from_db()
+        self.assertIsNotNone(order.quote_seen_at)
+        self.assertEqual(self.quote(order).status_code, 400)
+
     def test_campaign_far_from_the_field_is_not_used(self):
         camp = Campaign.objects.create(id="k", name="Mbarali", region="Mbeya", starts_on=self.day, ends_on=self.day,
                                        live=True, lat=-8.65, lng=34.4)
@@ -119,7 +137,7 @@ class OrderTests(Base):
 
     def test_farmer_cannot_pay_before_the_price_is_confirmed_or_after_it_expires(self):
         order = self.order()
-        body = {"method": "lipa", "code": "ABC12345"}
+        body = {"method": "lipa", "code": "ABC12345", "payerName": "Asha Juma"}
         self.assertEqual(self.api.post(f"/api/service-requests/{order.pk}/pay/", body).status_code, 400)
         self.assertEqual(self.quote(order).status_code, 200)
         ServiceRequest.objects.filter(pk=order.pk).update(hold_until=timezone.now() - timedelta(hours=1))
@@ -131,9 +149,9 @@ class OrderTests(Base):
     def test_whole_order_to_report(self):
         order = self.order()
         self.quote(order)
-        r = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa", "code": "abc 12345"})
+        r = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa", "code": "abc 12345", "payerName": "Asha Juma"})
         self.assertEqual((r.status_code, r.data["gateway"]), (201, "manual"))
-        again = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa", "code": "ABC12345"})
+        again = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa", "code": "ABC12345", "payerName": "Asha Juma"})
         self.assertEqual(again.status_code, 400)
         pay = Payment.objects.get()
         r = self.admin.post(f"/api/admin/payments/{pay.pk}/mark-paid/")
@@ -153,6 +171,94 @@ class OrderTests(Base):
         self.assertEqual(self.as_user(self.other).get(url).status_code, 404)
         self.assertEqual(APIClient().get(url).status_code, 401)
         self.assertNotIn("/media/", json.dumps(r.data, default=str))
+
+
+class ProofTests(Base):
+    def confirmed(self):
+        order = self.order()
+        orders.send_quote(order)
+        return order
+
+    def test_lipa_needs_the_name_or_a_screenshot(self):
+        order = self.confirmed()
+        r = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa"})
+        self.assertEqual(r.status_code, 400)
+        r = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa", "payerName": "Asha Juma"})
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.data["payment"]["payerName"], "Asha Juma")
+
+    def test_a_screenshot_is_enough_and_only_the_team_can_open_it(self):
+        rules = AppSettings.load()
+        rules.bank_account_number = "0150000000"
+        rules.save()
+        order = self.confirmed()
+        buf = io.BytesIO()
+        Image.new("RGB", (20, 20), "white").save(buf, "PNG")
+        shot = SimpleUploadedFile("shot.png", buf.getvalue(), content_type="image/png")
+        with tempfile.TemporaryDirectory() as tmp, override_settings(PRIVATE_ROOT=tmp):
+            r = self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "bank", "proof": shot}, format="multipart")
+            self.assertEqual(r.status_code, 201, r.content)
+            self.assertTrue(r.data["payment"]["hasProof"])
+            pid = r.data["payment"]["id"]
+            self.assertEqual(self.admin.get(f"/api/admin/payments/{pid}/proof/").status_code, 200)
+            self.assertNotEqual(self.api.get(f"/api/admin/payments/{pid}/proof/").status_code, 200)
+
+
+class SmsLinkTests(Base):
+    @override_settings(PUBLIC_APP_URL="https://app.example.tz")
+    def test_sms_ends_with_the_page_address_and_stays_short(self):
+        from integrations.deliver import sms_text
+        text = sms_text("Oda AGR-000003: tarehe 31 Desemba.", "/oda/3")
+        self.assertTrue(text.endswith("\nhttps://app.example.tz/oda/3"))
+        self.assertLessEqual(len(sms_text("x" * 900, "/oda/3")), 320)
+        self.assertTrue(sms_text("x" * 900, "/oda/3").endswith("/oda/3"))
+        self.assertNotIn("http", sms_text("Habari", ""))
+
+
+class SmsTests(Base):
+    """Every step of an order tells the right person by SMS: the team when something needs them, the farmer when we answer."""
+
+    def run_flow(self):
+        sent = []
+        with mock.patch("integrations.deliver.run_later", lambda work: work()), \
+             mock.patch("integrations.deliver.send_push"), \
+             mock.patch("integrations.deliver.send_sms", side_effect=lambda phones, text, **kw: sent.append((phones, text))):
+            order = self.order()
+            after_order = list(sent)
+            self.quote(order)
+            after_quote = list(sent)
+            self.api.post(f"/api/service-requests/{order.pk}/pay/", {"method": "lipa", "code": "abc 12345", "payerName": "Asha Juma"})
+            self.admin.post(f"/api/admin/payments/{Payment.objects.get().pk}/mark-paid/")
+            after_paid = list(sent)
+            self.admin.post(f"/api/admin/service-requests/{order.pk}/visited/")
+        return after_order, after_quote, after_paid, sent
+
+    def test_team_is_told_when_an_order_arrives_and_the_farmer_when_it_is_received(self):
+        after_order, *_ = self.run_flow()
+        who = [p[0] for p, _ in after_order]
+        self.assertIn(self.boss.phone, who)
+        self.assertIn(self.farmer.phone, who)
+
+    def test_farmer_is_told_when_the_day_and_price_are_confirmed(self):
+        _, after_quote, *_ = self.run_flow()
+        texts = [t for p, t in after_quote if p[0] == self.farmer.phone]
+        self.assertTrue(any("180" in t or "354" in t or "TSh" in t for t in texts), texts)
+
+    def test_both_are_told_when_money_arrives_and_when_work_is_done(self):
+        _, _, after_paid, sent = self.run_flow()
+        paid = [p[0] for p, _ in after_paid[len(after_paid) - 2:]]
+        self.assertEqual(set(paid), {self.farmer.phone, self.boss.phone})
+        self.assertGreater(len(sent), len(after_paid))  # the farmer hears that the field work is done
+
+    def test_team_is_told_when_the_farmer_cancels(self):
+        sent = []
+        with mock.patch("integrations.deliver.run_later", lambda work: work()), \
+             mock.patch("integrations.deliver.send_push"), \
+             mock.patch("integrations.deliver.send_sms", side_effect=lambda phones, text, **kw: sent.append((phones, text))):
+            order = self.order()
+            sent.clear()
+            self.api.post(f"/api/service-requests/{order.pk}/cancel/", {"reason": "Mvua"})
+        self.assertIn(self.boss.phone, [p[0] for p, _ in sent])
 
 
 class SnippeTests(Base):

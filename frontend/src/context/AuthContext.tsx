@@ -2,6 +2,7 @@ import { inform } from "@/lib/warn";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, setAuthLostHandler, tokens } from "@/lib/api";
 import { dropPush } from "@/lib/push";
+import { dropCache, setCacheOwner } from "@/lib/cache";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -21,6 +22,10 @@ export type User = {
   role: "" | "manager" | "agronomist" | "pilot" | "finance";
   dateJoined: string;
 };
+
+/** Last known profile, so a farmer opening the app with no signal is not thrown out. */
+const CACHE = "agrimika_user";
+const cached = (): User | null => { try { return JSON.parse(localStorage.getItem(CACHE) ?? "null") as User | null; } catch { return null; } };
 
 export type AuthPayload = { access: string; refresh: string; user: User };
 
@@ -53,6 +58,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // The next person to use this phone must not receive this person's messages.
     void dropPush(tokens.get()?.access);
     tokens.set(null);
+    localStorage.removeItem(CACHE);
+    dropCache();
     localStorage.removeItem("agrimika-farm-draft");
     setUser(null);
     queryClient.clear();
@@ -64,15 +71,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       setUser(await api.get<User>("/auth/me/"));
     } catch {
-      tokens.set(null);
-      setUser(null);
+      // A rejected login already cleared the tokens (see api.ts). With tokens still here the problem is the
+      // network or the server, so keep the person signed in on what we last knew.
+      setUser(tokens.get() ? cached() : null);
     }
   }, []);
 
   useEffect(() => {
-    setAuthLostHandler(() => { setUser(null); inform(lang === "en" ? "Please sign in again" : "Ingia tena", lang === "en" ? "Your session ended. Sign in to continue." : "Muda wako wa kuingia umeisha. Ingia ili uendelee."); });
+    setAuthLostHandler(() => { dropCache(); setUser(null); inform(lang === "en" ? "Please sign in again" : "Ingia tena", lang === "en" ? "Your session ended. Sign in to continue." : "Muda wako wa kuingia umeisha. Ingia ili uendelee."); });
     if (tokens.get()) refreshUser().finally(() => setLoading(false));
   }, [refreshUser]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (user) localStorage.setItem(CACHE, JSON.stringify(user));
+    setCacheOwner(user?.id ?? null);
+  }, [user]);
 
   useEffect(() => {
     if (user?.language === "sw" || user?.language === "en") setLang(user.language);

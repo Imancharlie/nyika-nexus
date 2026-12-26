@@ -63,14 +63,15 @@ export const tokens = {
   },
 };
 
-let refreshing: Promise<boolean> | null = null;
+/** "offline" = we could not reach the server, so the saved login may still be good. */
+let refreshing: Promise<boolean | "offline"> | null = null;
 let onAuthLost: (() => void) | null = null;
 
 export const setAuthLostHandler = (handler: () => void) => {
   onAuthLost = handler;
 };
 
-async function refreshTokens(): Promise<boolean> {
+async function refreshTokens(): Promise<boolean | "offline"> {
   const current = tokens.get();
   if (!current?.refresh) return false;
   refreshing ??= fetch(`${BASE}/auth/refresh/`, {
@@ -79,12 +80,13 @@ async function refreshTokens(): Promise<boolean> {
     body: JSON.stringify({ refresh: current.refresh }),
   })
     .then(async (res) => {
+      if (res.status >= 500) return "offline";
       if (!res.ok) return false;
       const data = await res.json();
       tokens.set({ access: data.access, refresh: data.refresh ?? current.refresh });
       return true;
     })
-    .catch(() => false)
+    .catch(() => "offline" as const)
     .finally(() => {
       refreshing = null;
     });
@@ -126,9 +128,9 @@ export async function request<T = unknown>(path: string, opts: Options = {}, ret
   }
 
   if (res.status === 401 && auth && retry && tokens.get()?.refresh) {
-    if (await refreshTokens()) return request<T>(path, opts, false);
-    tokens.set(null);
-    onAuthLost?.();
+    const renewed = await refreshTokens();
+    if (renewed === true) return request<T>(path, opts, false);
+    if (renewed === false) { tokens.set(null); onAuthLost?.(); }
   }
 
   if (res.status === 204) return undefined as T;
@@ -156,7 +158,7 @@ export const api = {
 export const fetchFile = async (path: string): Promise<Blob> => {
   const load = () => fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${tokens.get()?.access ?? ""}` } });
   let res = await load();
-  if (res.status === 401 && (await refreshTokens())) res = await load();
+  if (res.status === 401 && (await refreshTokens()) === true) res = await load();
   if (!res.ok) throw new ApiError(res.status, {});
   return res.blob();
 };

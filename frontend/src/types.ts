@@ -134,6 +134,7 @@ export type OrderDraft = {
   campaignId?: string | null;
   groupId?: number | null;
   tripMode?: "own" | "join" | "new";
+  soloVisit?: boolean;
   preferredDate?: string;
   notes?: string;
 };
@@ -186,6 +187,7 @@ export type ServiceRequest = {
   extraReason: string;
   startTime: string | null;
   quotedAt: string | null;
+  quoteSeenAt: string | null;
   holdUntil: string | null;
   otherDay: string;
   paidAt: string | null;
@@ -394,6 +396,8 @@ export type OrderRequest = {
 
 export type Payment = {
   id: number;
+  payerName?: string;
+  hasProof?: boolean;
   reference: string;
   orderId: number | null;
   orderCode: string | null;

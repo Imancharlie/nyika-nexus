@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from django.utils import timezone
 from rest_framework.response import Response
 
 from .models import (
@@ -62,6 +63,13 @@ class ServiceRequestViewSet(mixins.CreateModelMixin, mixins.ListModelMixin, mixi
         if not lookup.isdigit():
             raise Http404
         return get_object_or_404(self.get_queryset(), pk=int(lookup))
+
+    def retrieve(self, request, *args, **kwargs):
+        order = self.get_object()
+        if order.quoted_at and not order.quote_seen_at:
+            order.quote_seen_at = timezone.now()
+            order.save(update_fields=["quote_seen_at"])
+        return Response(self.get_serializer(order).data)
 
     def perform_create(self, serializer):
         after_create(serializer.save(user=self.request.user))

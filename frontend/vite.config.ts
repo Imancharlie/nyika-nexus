@@ -8,6 +8,8 @@ const backend = process.env.VITE_BACKEND_URL || "http://127.0.0.1:8000";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  // A new stamp for every build: answers kept on a phone by an older version are then thrown away.
+  define: { __APP_BUILD__: JSON.stringify(String(Date.now())) },
   server: {
     host: "::",
     port: 8080,

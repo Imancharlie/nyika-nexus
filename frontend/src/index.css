@@ -1,4 +1,5 @@
-@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 
 @tailwind base;
 @tailwind components;
@@ -166,4 +167,30 @@ body {
 /* Public website: links to sections on the page glide. */
 @media (prefers-reduced-motion: no-preference) {
   html.site { scroll-behavior: smooth; }
+}
+
+/* ---- App feel: touch, page movement, loading shapes ---- */
+html { -webkit-tap-highlight-color: transparent; }
+button, a, [role="button"], [role="radio"], [role="checkbox"] { touch-action: manipulation; }
+/* Inside the app we draw our own pull-to-refresh, so the browser must not reload the page. */
+html.app-shell { overscroll-behavior-y: contain; }
+
+/* A press: the thing under the thumb sinks a little. */
+.press { transition: transform .14s ease, background-color .15s ease, opacity .15s ease; }
+.press:active:not(:disabled) { transform: scale(.97); }
+
+/* Grey shapes that stand where the content will appear. */
+.skeleton { background: linear-gradient(100deg, rgb(0 0 0 / .05) 30%, rgb(0 0 0 / .1) 50%, rgb(0 0 0 / .05) 70%) 0 0 / 300% 100%; background-color: hsl(var(--border) / .5); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton { animation: shimmer 1.4s ease-in-out infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+  /* Opening a page slides it in from the right, going back slides from the left, tabs rise gently. */
+  @keyframes page-push { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes page-pop { from { opacity: 0; transform: translateX(-20px); } }
+  @keyframes page-tab { from { opacity: 0; transform: translateY(8px); } }
+  .page-push { animation: page-push .28s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .page-pop { animation: page-pop .26s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .page-tab { animation: page-tab .22s ease-out backwards; }
 }

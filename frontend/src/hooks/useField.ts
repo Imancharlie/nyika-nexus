@@ -48,7 +48,16 @@ export const usePlan = (draft: OrderDraft, enabled = true) =>
     placeholderData: (old) => old,
   });
 
-export type PayBody = { method: "mobile" | "lipa" | "bank"; phone?: string; code?: string };
+export type PayBody = { method: "mobile" | "lipa" | "bank"; phone?: string; payerName?: string; proof?: File | null };
+
+const asForm = (b: PayBody) => {
+  if (!b.proof) return b;
+  const fd = new FormData();
+  fd.append("method", b.method);
+  if (b.payerName) fd.append("payerName", b.payerName);
+  fd.append("proof", b.proof);
+  return fd;
+};
 
 export const useOrderSteps = () => {
   const refresh = useRefresh();
@@ -68,7 +77,7 @@ export const useOrderSteps = () => {
       onSuccess,
     }),
     pay: useMutation({
-      mutationFn: ({ pk, ...body }: PayBody & { pk: number }) => api.post<PayResult>(`/service-requests/${pk}/pay/`, body),
+      mutationFn: ({ pk, ...body }: PayBody & { pk: number }) => api.post<PayResult>(`/service-requests/${pk}/pay/`, asForm(body)),
       onSuccess,
     }),
   };

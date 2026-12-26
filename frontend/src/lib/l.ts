@@ -17,6 +17,12 @@ const WEEKDAYS = {
   sw: ["Jumapili", "Jumatatu", "Jumanne", "Jumatano", "Alhamisi", "Ijumaa", "Jumamosi"],
   en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
 };
+/** Short names that stay different from each other: "Jtatu", "Jnne", "Jtano", not three times "Jum". */
+const SHORT_SW = ["Jpili", "Jtatu", "Jnne", "Jtano", "Alh", "Ijm", "Jmosi"];
+export const weekdayShort = (iso: string, lang: "sw" | "en") => {
+  const d = new Date(`${iso}T12:00`).getDay();
+  return lang === "sw" ? SHORT_SW[d] : WEEKDAYS.en[d].slice(0, 3);
+};
 export const weekday = (iso: string, lang: "sw" | "en") => WEEKDAYS[lang][new Date(`${iso}T12:00`).getDay()];
 
 export const isoDay = (date: Date) =>
@@ -54,6 +60,7 @@ export const CROPS: { v: string; en: string }[] = [
   { v: "Nyanya", en: "Tomatoes" }, { v: "Vitunguu", en: "Onions" }, { v: "Viazi", en: "Potatoes" },
   { v: "Alizeti", en: "Sunflower" }, { v: "Pamba", en: "Cotton" }, { v: "Miwa", en: "Sugarcane" },
   { v: "Korosho", en: "Cashew" }, { v: "Kahawa", en: "Coffee" }, { v: "Mkonge", en: "Sisal" },
+  { v: "Karafuu", en: "Cloves" }, { v: "Nazi", en: "Coconut" },
   { v: "Mengine", en: "Other" },
 ];
 export const FERTILISERS: { v: string; en: string }[] = [

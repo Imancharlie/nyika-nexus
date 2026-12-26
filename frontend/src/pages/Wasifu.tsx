@@ -1,27 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { DroneIcon } from "@/app/icons";
 import ImagePreview from "@/components/ImagePreview";
 import {
-  Bell,
-  ChevronRight,
   Heart,
   LifeBuoy,
-  ListOrdered,
   LogOut,
   MessageCircle,
   MoreHorizontal,
   PenSquare,
   Send,
   Settings,
-  ShoppingCart,
   Smartphone,
-  Sprout,
   Trash2,
   Users,
   Wallet,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -37,7 +32,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/i18n/LanguageContext";
 import { useInstall } from "@/lib/install";
 import { useL } from "@/lib/l";
-import { Card, Row } from "@/app/kit";
+import { ButtonLink, Card, Loading, Round, Row } from "@/app/kit";
 import { OrderCard } from "@/app/orders";
 import { AppleSteps } from "@/app/Prompts";
 import { PhotoEditor } from "@/app/PhotoEditor";
@@ -47,7 +42,6 @@ import {
   usePostActions,
   usePosts,
   useServiceRequests,
-  useUnreadCount,
 } from "@/hooks/useApi";
 
 const ProfilePost = ({ post }: { post: Post }) => {
@@ -179,23 +173,26 @@ const ProfilePost = ({ post }: { post: Post }) => {
 
 const Wasifu = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = searchParams.get("tab") ?? "machapisho";
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { t } = useLanguage();
-  const { data: myPosts = [] } = usePosts({ mine: true });
-  const { data: serviceRequests = [] } = useServiceRequests();
-  const { data: consultations = [] } = useConsultations();
-  const unreadCount = useUnreadCount();
+  const posts = usePosts({ mine: true });
+  const services = useServiceRequests();
+  const advice = useConsultations();
+  const myPosts = posts.data ?? [];
+  const serviceRequests = services.data ?? [];
+  const consultations = advice.data ?? [];
   const { L } = useL();
   const { how, install } = useInstall();
   const [apple, setApple] = useState(false);
-  const activeTab = tab === "huduma" || tab === "ushauri" ? tab : "machapisho";
 
-  const changeTab = (value: string) => setSearchParams({ tab: value });
-  const showActions = () => {
-    document.getElementById("profile-actions")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  // Open what the person chose; otherwise the first section that has something in it.
+  const ready = !posts.isLoading && !services.isLoading && !advice.isLoading;
+  const asked = searchParams.get("tab");
+  const firstFilled = serviceRequests.length ? "huduma" : myPosts.length ? "machapisho" : consultations.length ? "ushauri" : "huduma";
+  const activeTab = asked === "huduma" || asked === "machapisho" || asked === "ushauri" ? asked : firstFilled;
+  const changeTab = (value: string) => setSearchParams({ tab: value }, { replace: true });
+  const count = (n: number) => (n > 0 ? ` (${n})` : "");
 
   const signOut = () => {
     logout();
@@ -204,136 +201,93 @@ const Wasifu = () => {
 
   if (!user) return null;
 
+  const shortcuts = [
+    { to: "/lipia", icon: <Wallet strokeWidth={1.7} />, label: L("Lipia", "Pay") },
+    { to: "/vikundi", icon: <Users strokeWidth={1.7} />, label: L("Vikundi", "Groups") },
+    { to: "/msaada", icon: <LifeBuoy strokeWidth={1.7} />, label: L("Msaada", "Help") },
+    { to: "/mipangilio", icon: <Settings strokeWidth={1.7} />, label: L("Mipangilio", "Settings") },
+  ];
+
   return (
     <div className="space-y-5 animate-fade-in">
       <section className="flex flex-col items-center gap-1 pt-1 text-center">
         <PhotoEditor />
-        <h1 className="mt-3 text-[26px] font-medium tracking-tight">{user.fullName}</h1>
+        <h1 className="mt-3 text-[26px] font-bold tracking-[-.035em]">{user.fullName}</h1>
         <p className="text-[13px] text-muted-foreground">{prettyPhone(user.phone)}{user.region ? `, ${user.region}` : ""}</p>
       </section>
 
-      <section className="flex flex-col gap-3">
-        {!user.isStaff && <Row to="/oda" icon={<ListOrdered strokeWidth={1.7} />} title={L("Oda zangu", "My orders")} />}
-        {!user.isStaff && <Row to="/shamba" icon={<Sprout strokeWidth={1.7} />} title={L("Shamba Langu", "My Farm")} />}
-        <Row to="/mipangilio" icon={<Settings strokeWidth={1.7} />} title={L("Mipangilio", "Settings")} sub={L("Jina, lugha, arifa, nenosiri", "Name, language, notifications, password")} />
-        {how !== "none" && <Row icon={<Smartphone strokeWidth={1.7} />} title={L("Weka Agrimika kwenye simu", "Put Agrimika on your phone")} onClick={() => (how === "button" ? void install() : setApple(!apple))} />}
-        {apple && how === "apple" && <Card><AppleSteps /></Card>}
+      <section className="grid grid-cols-2 gap-3">
+        {shortcuts.map((x) => (
+          <Link key={x.to} to={x.to} className="press flex min-h-[96px] flex-col justify-between rounded-[18px] bg-card p-4">
+            <Round>{x.icon}</Round>
+            <span className="text-base font-semibold">{x.label}</span>
+          </Link>
+        ))}
       </section>
+      {how !== "none" && (
+        <section className="flex flex-col gap-3">
+          <Row icon={<Smartphone strokeWidth={1.7} />} title={L("Weka Agrimika kwenye simu", "Put Agrimika on your phone")} onClick={() => (how === "button" ? void install() : setApple(!apple))} />
+          {apple && how === "apple" && <Card><AppleSteps /></Card>}
+        </section>
+      )}
 
-      <Tabs value={activeTab} onValueChange={changeTab}>
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="machapisho" className="px-1 text-xs">
-            {t("prof.tab_posts")}{myPosts.length > 1 ? ` (${myPosts.length})` : ""}
-          </TabsTrigger>
-          <TabsTrigger value="huduma" className="px-1 text-xs">{t("prof.tab_services")}</TabsTrigger>
-          <TabsTrigger value="ushauri" className="px-1 text-xs">{t("prof.tab_advice")}</TabsTrigger>
-          <button
-            type="button"
-            onClick={showActions}
-            className="inline-flex items-center justify-center rounded-sm px-1 py-1.5 text-xs font-medium text-muted-foreground"
-          >
-            {t("prof.tab_more")}
-          </button>
-        </TabsList>
+      {!ready ? <Loading /> : (
+        <Tabs value={activeTab} onValueChange={changeTab}>
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="huduma" className="px-1 text-xs">{t("prof.tab_services")}{count(serviceRequests.length)}</TabsTrigger>
+            <TabsTrigger value="machapisho" className="px-1 text-xs">{t("prof.tab_posts")}{count(myPosts.length)}</TabsTrigger>
+            <TabsTrigger value="ushauri" className="px-1 text-xs">{t("prof.tab_advice")}{count(consultations.length)}</TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="machapisho" className="mt-4 space-y-4">
-          {myPosts.length === 0 ? (
-            <EmptyState
-              text={t("prof.no_posts")}
-              action={
-                <Link
-                  to="/post/unda"
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
-                >
-                  <PenSquare className="h-4 w-4" /> {t("post.publish")}
-                </Link>
-              }
-            />
-          ) : (
-            myPosts.map((post) => <ProfilePost key={post.id} post={post} />)
-          )}
-        </TabsContent>
+          <TabsContent value="huduma" className="mt-4 space-y-3">
+            {serviceRequests.length === 0 ? (
+              <EmptyState text={t("prof.no_services")} action={<ButtonLink to="/huduma" small className="mt-3"><DroneIcon /> {L("Agiza huduma", "Order a service")}</ButtonLink>} />
+            ) : (
+              serviceRequests.map((request) => <OrderCard key={request.pk} o={request} />)
+            )}
+          </TabsContent>
 
-        <TabsContent value="huduma" className="mt-4 space-y-3">
-          {serviceRequests.length === 0 ? (
-            <EmptyState text={t("prof.no_services")} />
-          ) : (
-            serviceRequests.map((request) => <OrderCard key={request.pk} o={request} />)
-          )}
-        </TabsContent>
+          <TabsContent value="machapisho" className="mt-4 space-y-4">
+            {myPosts.length === 0 ? (
+              <EmptyState
+                text={t("prof.no_posts")}
+                action={<ButtonLink to="/post/unda" small className="mt-3"><PenSquare className="h-4 w-4" /> {t("post.publish")}</ButtonLink>}
+              />
+            ) : (
+              myPosts.map((post) => <ProfilePost key={post.id} post={post} />)
+            )}
+          </TabsContent>
 
-        <TabsContent value="ushauri" className="mt-4 space-y-3">
-          {consultations.length === 0 ? (
-            <EmptyState
-              text={t("prof.no_advice")}
-              action={
-                <Link
-                  to="/ushauri"
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground"
-                >
-                  {t("prof.ask")}
-                </Link>
-              }
-            />
-          ) : (
-            consultations.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-2xl border border-border/70 bg-card p-4"
-              >
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary">
-                    {item.cropType}
-                  </span>
-                  <span
-                    className={
-                      item.status === "inajibiwa"
-                        ? "text-xs font-medium text-primary"
-                        : "text-xs font-medium text-amber-600"
-                    }
-                  >
-                    {item.status === "inajibiwa" ? t("prof.answered") : t("prof.waiting")}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground">{item.problem}</p>
-                {item.reply && (
-                  <div className="mt-2 rounded-xl bg-primary/5 p-3 text-sm">
-                    <p className="mb-1 text-xs font-bold text-primary">
-                      {item.expertName}
-                    </p>
-                    {item.reply}
+          <TabsContent value="ushauri" className="mt-4 space-y-3">
+            {consultations.length === 0 ? (
+              <EmptyState text={t("prof.no_advice")} action={<ButtonLink to="/ushauri" small className="mt-3">{t("prof.ask")}</ButtonLink>} />
+            ) : (
+              consultations.map((item) => (
+                <article key={item.id} className="rounded-2xl border border-border/70 bg-card p-4">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-primary">{item.cropType}</span>
+                    <span className={item.status === "inajibiwa" ? "text-xs font-medium text-primary" : "text-xs font-medium text-amber-600"}>
+                      {item.status === "inajibiwa" ? t("prof.answered") : t("prof.waiting")}
+                    </span>
                   </div>
-                )}
-              </article>
-            ))
-          )}
-        </TabsContent>
-
-      </Tabs>
-
-      <section
-        id="profile-actions"
-        className="overflow-hidden rounded-2xl border border-border/70 bg-card"
-        style={{ scrollMarginTop: 88, scrollMarginBottom: 120 }}
-      >
-        <MenuLink to="/taarifa" icon={<Bell className="h-5 w-5" />} label={t("notif.title")}>
-          {unreadCount > 0 && (
-            <Badge className="mr-2 bg-destructive text-destructive-foreground">
-              {unreadCount}
-            </Badge>
-          )}
-        </MenuLink>
-        <MenuLink to="/bidhaa/oda" icon={<ListOrdered className="h-5 w-5" />} label={L("Oda za dukani", "Shop orders")} />
-        <MenuLink to="/lipia" icon={<Wallet className="h-5 w-5" />} label={t("pay.title")} />
-        <MenuLink to="/omba-oda" icon={<ShoppingCart className="h-5 w-5" />} label={t("req.title")} />
-        <MenuLink to="/vikundi" icon={<Users className="h-5 w-5" />} label={t("groups.title")} />
-        <MenuLink to="/msaada" icon={<LifeBuoy className="h-5 w-5" />} label={t("help.title")} />
-      </section>
+                  <p className="text-sm text-muted-foreground">{item.problem}</p>
+                  {item.reply && (
+                    <div className="mt-2 rounded-xl bg-primary/5 p-3 text-sm">
+                      <p className="mb-1 text-xs font-bold text-primary">{item.expertName}</p>
+                      {item.reply}
+                    </div>
+                  )}
+                </article>
+              ))
+            )}
+          </TabsContent>
+        </Tabs>
+      )}
 
       <button
         type="button"
         onClick={signOut}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-destructive/30 px-4 py-3.5 text-sm font-semibold text-destructive hover:bg-destructive/5"
+        className="press flex w-full items-center justify-center gap-2 rounded-2xl border border-destructive/30 px-4 py-3.5 text-sm font-semibold text-destructive hover:bg-destructive/5"
       >
         <LogOut className="h-4 w-4" /> {t("common.logout")}
       </button>
@@ -346,28 +300,6 @@ const EmptyState = ({ text, action }: { text: string; action?: React.ReactNode }
     <p className="text-sm text-muted-foreground">{text}</p>
     {action}
   </div>
-);
-
-const MenuLink = ({
-  to,
-  icon,
-  label,
-  children,
-}: {
-  to: string;
-  icon: React.ReactNode;
-  label: string;
-  children?: React.ReactNode;
-}) => (
-  <Link
-    to={to}
-    className="flex items-center gap-3 border-b border-border/60 px-4 py-3.5 last:border-b-0 hover:bg-accent/50"
-  >
-    <span className="text-primary">{icon}</span>
-    <span className="flex-1 text-sm font-medium">{label}</span>
-    {children}
-    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-  </Link>
 );
 
 export default Wasifu;

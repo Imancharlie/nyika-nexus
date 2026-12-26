@@ -18,13 +18,13 @@ const TypingBar = ({ to, phrases }: { to: string; phrases: string[] }) => {
       if (!back) {
         n += 1;
         setShown(word.slice(0, n));
-        if (n >= word.length) { back = true; return void (t = setTimeout(tick, 1700)); }
-        t = setTimeout(tick, 55);
+        if (n >= word.length) { back = true; return void (t = setTimeout(tick, 2600)); }
+        t = setTimeout(tick, 120);
       } else {
-        n -= 2;
+        n -= 1;
         setShown(word.slice(0, Math.max(0, n)));
-        if (n <= 0) { back = false; n = 0; i += 1; return void (t = setTimeout(tick, 350)); }
-        t = setTimeout(tick, 22);
+        if (n <= 0) { back = false; n = 0; i += 1; return void (t = setTimeout(tick, 600)); }
+        t = setTimeout(tick, 45);
       }
     };
     t = setTimeout(tick, 400);

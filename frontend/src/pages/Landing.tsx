@@ -206,10 +206,10 @@ const Landing = () => {
     ["maswali", L("Maswali", "Questions")], ["mawasiliano", L("Mawasiliano", "Contact")],
   ];
   const why: [string, string][] = [
-    [L("Usalama wa mkulima", "Safer for farmers"), L("Hakuna mtu anayebeba kemikali shambani.", "Nobody carries chemicals through the field.")],
-    [L("Inalenga zao", "On target"), L("Dawa na mbolea huenda mahali zinapohitajika.", "Pesticide and fertiliser go where they are needed.")],
-    [L("Haraka zaidi", "Faster"), L("Ekari nyingi kwa muda mfupi kuliko kwa mkono.", "More acres in less time than by hand.")],
-    [L("Hata kwenye tope", "Even on wet soil"), L("Hakuna trekta, wala udongo kushindiliwa. Mazao marefu pia.", "No tractor and no packed soil. Tall crops too.")],
+    [L("Salama kwa mkulima", "Safe for the farmer"), L("Hakuna mtu anayebeba kemikali shambani. Droni inanyunyizia kutoka juu, kwa hiyo mkulima na wafanyakazi hawagusani na dawa moja kwa moja.", "Nobody carries chemicals through the field. The drone sprays from above, so the farmer and workers never handle the chemicals directly.")],
+    [L("Gharama nafuu", "Affordable"), L("Gharama za uzalishaji ni nafuu kutokana na ufanisi unaopunguza upotevu wa dawa na mbolea, kwa sababu vinaenda mahali panapohitajika tu. Pia hakuna gharama ya vibarua.", "Production costs are lower because the precision cuts waste of pesticide and fertiliser, which go only where they are needed. There is also no labour cost.")],
+    [L("Kwa muda mfupi", "In a short time"), L("Ekari nyingi zinahudumiwa kwa muda mfupi kuliko kwa mkono, hivyo kazi inafanyika kwa wakati unaofaa.", "Many acres are covered in far less time than by hand, so the work is done at the right moment.")],
+    [L("Uhakika", "Reliable"), L("Teknolojia ya uhakika kwa mazao ya aina zote.", "Reliable technology for every type of crop.")],
   ];
   const steps: [string, string][] = [
     [L("Tuambie kuhusu shamba", "Tell us about the farm"), L("Mahali, zao na ekari.", "Place, crop and acres.")],
@@ -257,7 +257,6 @@ const Landing = () => {
               <h2 className={big}>{L("Huduma zetu", "Our services")}</h2>
               <p className="mt-3 max-w-[48ch] text-[16px] leading-relaxed text-muted-foreground">{L("Dawa na mbolea, ramani na udongo. Tunafanya kazi, wewe unapumzika.", "Spraying, maps and soil tests. We do the work, you rest.")}</p>
             </div>
-            <Link to="/jisajili" className={solid}><DroneIcon /> {L("Agiza huduma", "Order a service")}</Link>
           </Reveal>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2">{services.map((s, i) => <ServiceCard key={s.id} s={s} i={i} />)}</ul>
           {(
@@ -389,8 +388,9 @@ const Landing = () => {
         <section id="mahali" className={cn(wrap, "scroll-mt-20 pb-[clamp(64px,8vw,112px)]")}>
           <Reveal from="left"><h2 className={cn(big, "mb-9")}>{L("Tunapatikana wapi", "Where to find us")}</h2></Reveal>
           <Reveal from="right"><div className="relative overflow-hidden rounded-[28px] bg-card">
-            <iframe title={L("Ramani ya ofisi yetu Masaki", "Map of our office in Masaki")} src={COMPANY.map} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-[360px] w-full border-0 bg-inset md:h-[480px]" />
+            <iframe title={L("Ramani ya Nyika Venture HQ, Masaki", "Map of Nyika Venture HQ, Masaki")} src={COMPANY.map} loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="h-[360px] w-full border-0 bg-inset md:h-[480px]" />
             <div className="flex flex-col gap-3 p-6 md:absolute md:left-5 md:top-5 md:w-[340px] md:rounded-[22px] md:bg-white md:shadow-xl">
+              <h3 className="text-[22px] font-semibold leading-tight tracking-tight">Nyika Venture HQ</h3>
               <address className="text-[16px] font-medium not-italic leading-relaxed">{COMPANY.address.map((a) => <span key={a} className="block">{a}</span>)}</address>
               <a href={COMPANY.directions} target="_blank" rel="noreferrer" className={cn(solid, "min-h-12 text-[16px]")}>{L("Nielekeze ofisini", "Get directions")}</a>
             </div>

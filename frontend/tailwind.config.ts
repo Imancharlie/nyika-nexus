@@ -21,8 +21,9 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				sans: ['Manrope Variable', 'Manrope', 'system-ui', 'sans-serif'],
-				display: ['Manrope Variable', 'Manrope', 'system-ui', 'sans-serif'],
+				sans: ['Geist Variable', 'Geist', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+				display: ['Geist Variable', 'Geist', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+				mono: ['Geist Mono Variable', 'Geist Mono', 'ui-monospace', 'SF Mono', 'Menlo', 'monospace'],
 			},
 			colors: {
 				brand: {
