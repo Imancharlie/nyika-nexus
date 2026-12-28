@@ -54,7 +54,7 @@ const Contact = ({ site, phone }: { site?: Site; phone: string }) => {
     <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
       <Reveal from="left"><form onSubmit={send} className="relative isolate flex flex-col gap-4 overflow-hidden rounded-[28px] bg-card p-[clamp(22px,3vw,40px)]">
         <Dots />
-        <h3 className="text-[24px] font-medium tracking-tight">{L("Tuandikie ujumbe", "Send us a message")}</h3>
+        <h3 className="text-[22px] font-semibold tracking-tight">{L("Tuandikie ujumbe", "Send us a message")}</h3>
         {state === "sent" ? (
           <div role="status" className="flex flex-1 flex-col items-start justify-center gap-3 py-6">
             <span className="grid h-14 w-14 place-items-center rounded-full bg-brand-tint text-brand"><Check className="h-7 w-7" /></span>

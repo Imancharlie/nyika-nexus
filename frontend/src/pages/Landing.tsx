@@ -17,7 +17,7 @@ import { COMPANY, PARTNERS, TAGLINE, faq } from "@/site/company";
 import type { ServicePackage } from "@/types";
 
 const wrap = "mx-auto w-full max-w-[1280px] px-[clamp(18px,3.4vw,48px)]";
-const big = "text-[clamp(32px,4.2vw,56px)] font-normal leading-[1.06] tracking-[-.04em] [text-wrap:balance]";
+const big = "text-[clamp(32px,4.2vw,56px)] font-bold leading-[1.1] tracking-[-.03em] [text-wrap:balance]";
 const solid = "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-brand px-6 text-[17px] font-bold text-white transition-colors hover:bg-brand-deep";
 const gap = "py-[clamp(64px,8vw,112px)]";
 const ghost = "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white/15 px-6 text-[17px] font-bold text-white backdrop-blur transition-colors hover:bg-white/25";
@@ -177,7 +177,7 @@ const Honour = ({ Icon, year, title, line, i }: { Icon: typeof Trophy; year: str
   return (
     <li ref={r.ref} style={r.style} className={cn("relative isolate flex flex-col gap-5 overflow-hidden rounded-[26px] border border-white/20 bg-white/10 p-6 backdrop-blur-md", r.className)}>
       <Dots className="text-white opacity-40" />
-      <span className="flex items-center justify-between"><span className="grid h-14 w-14 place-items-center rounded-full bg-lime text-brand-deep"><Icon className="h-7 w-7" strokeWidth={1.8} /></span><span className="text-[34px] font-light leading-none tracking-tight text-lime tabular-nums">{year}</span></span>
+      <span className="flex items-center justify-between"><span className="grid h-14 w-14 place-items-center rounded-full bg-lime text-brand-deep"><Icon className="h-7 w-7" strokeWidth={1.8} /></span><span className="text-[32px] font-bold leading-none tracking-tight text-lime tabular-nums">{year}</span></span>
       <span><span className="block text-[22px] font-semibold tracking-tight">{title}</span><span className="mt-1.5 block text-[14.5px] leading-relaxed text-white/80">{line}</span></span>
     </li>
   );
@@ -234,7 +234,7 @@ const Landing = () => {
           <FixedBg src="/photos/drone.webp" srcSet="/photos/drone-800.webp 800w, /photos/drone.webp 1600w" pos="50% 35%" shade="bg-gradient-to-t from-black/85 via-black/35 to-black/60" />
           <div className={cn(wrap, "grid w-full items-end gap-x-12 gap-y-8 pb-[clamp(28px,5vw,64px)] pt-[140px] lg:grid-cols-[1.6fr_1fr]")}>
             <div>
-              <h1 className="max-w-[17ch] text-[clamp(40px,6.6vw,96px)] font-normal leading-[1] tracking-[-.05em] [text-wrap:balance]">{L("Kilimo cha kisasa ni zaidi ya biashara. Ni Maisha.", "Modern farming is more than a business. It is Life.")}</h1>
+              <h1 className="max-w-[17ch] text-[clamp(38px,6vw,84px)] font-extrabold leading-[1.05] tracking-[-.035em] [text-wrap:balance]">{L("Kilimo cha kisasa ni zaidi ya biashara. Ni Maisha.", "Modern farming is more than a business. It is Life.")}</h1>
               <p className="mt-6 max-w-[44ch] text-[18px] leading-relaxed text-white/85">{L("Teknolojia ya kisasa ya droni kwa bei nafuu, iliyosanifiwa na kuunganishwa Tanzania.", "Affordable advanced drone technology, designed and assembled in Tanzania.")}</p>
               <div className="mt-8 flex flex-wrap gap-2.5">
                 <Link to="/jisajili" className={solid}><DroneIcon /> {L("Agiza huduma", "Order a service")}</Link>
@@ -261,7 +261,7 @@ const Landing = () => {
           <ul className="mt-10 grid gap-4 sm:grid-cols-2">{services.map((s, i) => <ServiceCard key={s.id} s={s} i={i} />)}</ul>
           {(
             <div className="mt-[clamp(56px,7vw,96px)]">
-              <Reveal from="left"><h3 className="mb-6 text-[clamp(26px,3vw,36px)] leading-tight tracking-[-.03em]">{L("Tunakuja shambani kwako", "Coming to your farm")}</h3></Reveal>
+              <Reveal from="left"><h3 className="mb-6 text-[clamp(24px,2.8vw,34px)] font-bold leading-tight tracking-[-.025em]">{L("Tunakuja shambani kwako", "Coming to your farm")}</h3></Reveal>
               {camps.length === 0 ? <Gallery /> : <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {camps.map((c, i) => (
                   <li key={c.id}><Reveal from={i % 2 ? "right" : "left"} delay={(i % 3) * 70} className="h-full">
@@ -284,13 +284,13 @@ const Landing = () => {
             </Reveal>
             <Reveal from="right" className="flex flex-col gap-12">
               <dl className="grid gap-x-10 gap-y-9 sm:grid-cols-2">
-                {why.map(([t, d]) => <div key={t}><dt className="text-[22px] font-medium tracking-tight text-lime">{t}</dt><dd className="mt-2 text-[15px] leading-relaxed text-white/80">{d}</dd></div>)}
+                {why.map(([t, d]) => <div key={t}><dt className="text-[21px] font-semibold tracking-tight text-lime">{t}</dt><dd className="mt-2 text-[15px] leading-relaxed text-white/80">{d}</dd></div>)}
               </dl>
               <div className="border-t border-white/20 pt-10">
                 <h3 className="text-[15px] font-bold text-lime">{L("Jinsi tunavyofanya kazi", "How we work")}</h3>
                 <ol className="mt-6 grid gap-x-8 gap-y-8 sm:grid-cols-2">
                   {steps.map(([t, d], i) => (
-                    <li key={t} className="flex gap-4"><span className="text-[40px] font-light leading-none tracking-tight text-lime">{i + 1}</span><span><span className="block text-[18px] font-semibold leading-snug">{t}</span><span className="mt-1 block text-[14px] leading-relaxed text-white/75">{d}</span></span></li>
+                    <li key={t} className="flex gap-4"><span className="text-[36px] font-bold leading-none tracking-tight text-lime">{i + 1}</span><span><span className="block text-[18px] font-semibold leading-snug">{t}</span><span className="mt-1 block text-[14px] leading-relaxed text-white/75">{d}</span></span></li>
                   ))}
                 </ol>
               </div>
@@ -319,7 +319,7 @@ const Landing = () => {
           <div className={cn(wrap, gap)}>
             <Reveal from="left">
             <p className="flex items-center gap-2 text-[15px] font-bold text-lime"><Trophy className="h-5 w-5" /> {L("Kazi yetu imetambuliwa", "Recognised for our work")}</p>
-            <h2 className="mt-4 max-w-[16ch] text-[clamp(40px,6vw,84px)] font-normal leading-[1] tracking-[-.05em] [text-wrap:balance]">{L("Mazao yenye afya, kwa nguvu ya droni.", "Healthy crops, powered by drones.")}</h2>
+            <h2 className="mt-4 max-w-[16ch] text-[clamp(36px,5.4vw,72px)] font-extrabold leading-[1.06] tracking-[-.035em] [text-wrap:balance]">{L("Mazao yenye afya, kwa nguvu ya droni.", "Healthy crops, powered by drones.")}</h2>
             <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-white/80">{L("Agrimika ni bidhaa ya Nyika Venture, kampuni ya Kitanzania. Tunatumia droni, data za ramani na AI kusaidia wakulima kufanya maamuzi bora.", "Agrimika is a product of Nyika Venture, a Tanzanian company. We use drones, map data and AI to help farmers make better decisions.")}</p>
             </Reveal>
             <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -332,7 +332,7 @@ const Landing = () => {
             <Reveal from="left" className="mt-12 flex flex-wrap items-center justify-between gap-x-12 gap-y-8">
               {stats.length > 0 && (
                 <dl className="flex flex-wrap gap-x-[clamp(32px,6vw,88px)] gap-y-6">
-                  {stats.map(([n, label]) => <div key={label} className="flex flex-col-reverse"><dt className="mt-1 text-[15px] text-white/75">{label}</dt><dd className="text-[clamp(48px,6vw,80px)] font-light leading-none tracking-[-.05em] text-lime tabular-nums">{num(n!)}</dd></div>)}
+                  {stats.map(([n, label]) => <div key={label} className="flex flex-col-reverse"><dt className="mt-1 text-[15px] text-white/75">{label}</dt><dd className="text-[clamp(44px,5.6vw,72px)] font-bold leading-none tracking-[-.035em] text-lime tabular-nums">{num(n!)}</dd></div>)}
                 </dl>
               )}
               <div className="flex flex-wrap gap-2.5">
@@ -372,7 +372,7 @@ const Landing = () => {
             <Reveal from="right" className="border-b border-border">
               {faq(site?.ownDayAcres ?? 10).map(({ q, a }) => (
                 <details key={q[0]} className="group border-t border-border">
-                  <summary className="flex min-h-[72px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[19px] font-medium tracking-tight [&::-webkit-details-marker]:hidden">{L(q[0], q[1])}<Plus className="h-5 w-5 shrink-0 text-brand transition-transform group-open:rotate-45" /></summary>
+                  <summary className="flex min-h-[72px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[18px] font-semibold tracking-tight [&::-webkit-details-marker]:hidden">{L(q[0], q[1])}<Plus className="h-5 w-5 shrink-0 text-brand transition-transform group-open:rotate-45" /></summary>
                   <p className="max-w-[62ch] pb-6 text-[16px] leading-relaxed text-muted-foreground">{L(a[0], a[1])}</p>
                 </details>
               ))}

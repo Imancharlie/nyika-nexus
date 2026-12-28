@@ -15,8 +15,8 @@
   --line: #dfe2e4;
   --chip: #eef0f1;
   --accent: rgb(var(--brand));
-  --display: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   min-height: 100svh;
   background: var(--bg);
   color: var(--text);
