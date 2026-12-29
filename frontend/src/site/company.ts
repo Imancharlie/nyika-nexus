@@ -26,13 +26,13 @@ type Pair = readonly [string, string];
 /** Question and answer, each in Kiswahili then English. `acres` is the size that gets a day of its own. */
 export const faq = (acres: number): { q: Pair; a: Pair }[] => [
   { q: ["Bei inahesabiwaje?", "How is the price worked out?"],
-    a: ["Bei ni kwa ekari. Tukileta dawa au mbolea, au kama kuna usafiri, tunaongeza gharama hiyo. Unaona jumla kamili kabla ya kulipa.", "You pay per acre. If we bring the product, or there is transport, that is added. You see the full total before you pay."] },
+    a: ["Bei ni kwa ekari. Kama kuna usafiri, tunaongeza gharama hiyo. Unaona jumla kamili kabla ya kulipa.", "You pay per acre. If there is transport, that is added. You see the full total before you pay."] },
   { q: ["Ninalipa lini?", "When do I pay?"],
     a: ["Baada ya sisi kuthibitisha siku na bei, na wewe kukubali. Kughairi kabla ya kulipa ni bure.", "After we confirm the day and price, and you agree. Cancelling before you pay is free."] },
   { q: ["Shamba langu ni dogo. Mnaweza kuja?", "My farm is small. Will you come?"],
     a: [`Ndiyo. Chini ya ekari ${acres}, unaweza kuungana na wakulima wa karibu kwa safari moja. Wakati wa kampeni tunakuja eneo lako kwa tarehe maalum.`, `Yes. Under ${acres} acres, you can share one trip with farmers near you. During a campaign we come to your area on set dates.`] },
   { q: ["Nani analeta dawa au mbolea?", "Who brings the pesticide or fertiliser?"],
-    a: ["Unaweza kutumia yako, au sisi tukuletee. Ukiwa hujui cha kutumia, tutakusaidia kuchagua.", "Use your own, or we bring it. If you are not sure what to use, we help you choose."] },
+    a: ["Wewe unaleta dawa au mbolea yako; sisi tunanyunyizia. Ukiwa hujui cha kutumia, tutakusaidia kuchagua.", "You bring your own pesticide or fertiliser and we spray it. If you are not sure what to use, we help you choose."] },
   { q: ["Je, kunyunyizia kwa droni ni salama?", "Is drone spraying safe?"],
     a: ["Droni inalenga mazao, na hakuna mtu anayetembea shambani akibeba kemikali. Rubani hupanga safari kulingana na zao, hali ya hewa na mazingira. Watu na mifugo wakae nje ya shamba hadi rubani aseme ni salama.", "The drone targets the crop, and nobody walks through the field carrying chemicals. The pilot plans around the crop, the weather and the surroundings. Keep people and animals off the field until the pilot says it is safe."] },
   { q: ["Mnafanya kazi wapi?", "Where do you work?"],

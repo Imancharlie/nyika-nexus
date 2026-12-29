@@ -1,4 +1,4 @@
-import { Smartphone, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, Pill, SlidersHorizontal, UserCog, Users, Wallet } from "lucide-react";
+import { Smartphone, Bell, BookOpen, ClipboardList, CreditCard, FileText, Globe, KeyRound, LifeBuoy, ListOrdered, MapPin, MessageSquareText, Package, SlidersHorizontal, UserCog, Users, Wallet } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useL } from "@/lib/l";
 import { useWork } from "./AdminHome";
@@ -26,7 +26,6 @@ export const useManageMenu = () => {
     { title: L("Wanachoona wakulima", "What farmers see"), rows: [
       { to: "/mkulima", icon: <Smartphone />, sw: "Programu ya wakulima", en: "Farmer app", sub: ["Tazama kama mkulima anavyoona", "See what a farmer sees"], show: true },
       { to: "/huduma", icon: <ClipboardList />, sw: "Huduma", en: "Services", sub: ["Majina, bei, onyesha au ficha", "Names, prices, show or hide"], show: manager },
-      { to: "/admin/dawa", icon: <Pill />, sw: "Bidhaa za kunyunyizia", en: "Spray products", sub: ["Tunachoweza kunyunyizia", "What we can spray"], show: content },
       { to: "/jifunze", icon: <BookOpen />, sw: "Makala", en: "Articles", sub: ["Andika au pakia kwenye Agrilearn", "Write or upload to Agrilearn"], show: content },
       { to: "/admin/tovuti", icon: <Globe />, sw: "Tovuti na shuhuda", en: "Website and testimonials", sub: ["Takwimu, saa za ofisi, maoni", "Numbers, office hours, feedback"], show: manager },
       { to: "/admin/content", icon: <Package />, sw: "Maudhui mengine", en: "Other content", sub: ["Wataalamu, mikopo, vikundi", "Experts, loans, groups"], show: content },

@@ -138,7 +138,7 @@ class QuoteSerializer(serializers.Serializer):
     preferredDate = serializers.DateField()
     startTime = serializers.TimeField(required=False, allow_null=True)
     workCost = serializers.IntegerField(min_value=0)
-    productCost = serializers.IntegerField(min_value=0)
+    productCost = serializers.IntegerField(min_value=0, default=0)
     transportCost = serializers.IntegerField(min_value=0)
     extraCost = serializers.IntegerField(min_value=0, default=0)
     extraReason = serializers.CharField(allow_blank=True, default="", max_length=160)

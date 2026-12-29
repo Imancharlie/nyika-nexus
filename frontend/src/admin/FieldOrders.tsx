@@ -48,19 +48,19 @@ export const FieldOrder = () => {
   const q = useAdminQuery<AdminOrder>(`/admin/service-requests/${pk}/`);
   const act = useAdminMutation((p: { path: string; body?: unknown }) => adminApi.post(`/admin/service-requests/${pk}/${p.path}/`, p.body), L("Imehifadhiwa", "Saved"));
   const o = q.data;
-  const [f, setF] = useState({ date: "", time: "", work: "", product: "", transport: "", extra: "", reason: "", name: "" });
+  const [f, setF] = useState({ date: "", time: "", work: "", transport: "", extra: "", reason: "" });
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
-    if (o) setF({ date: o.preferredDate, time: o.startTime ?? "07:00", work: String(o.workCost ?? ""), product: String(o.productCost ?? ""), transport: String(o.transportCost ?? ""), extra: String(o.extraCost || ""), reason: o.extraReason, name: o.productName });
+    if (o) setF({ date: o.preferredDate, time: o.startTime ?? "07:00", work: String(o.workCost ?? ""), transport: String(o.transportCost ?? ""), extra: String(o.extraCost || ""), reason: o.extraReason });
   }, [o?.pk, o?.status]); // eslint-disable-line react-hooks/exhaustive-deps
-  const total = [f.work, f.product, f.transport, f.extra].reduce((a, v) => a + (Number(v) || 0), 0);
+  const total = [f.work, f.transport, f.extra].reduce((a, v) => a + (Number(v) || 0), 0);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const open = o && o.status === "inasubiri";
 
   const send = () => {
     setError("");
-    act.mutate({ path: "quote", body: { preferredDate: f.date, startTime: f.time || null, workCost: Number(f.work) || 0, productCost: Number(f.product) || 0, transportCost: Number(f.transport) || 0, extraCost: Number(f.extra) || 0, extraReason: f.reason, productName: f.name } }, {
+    act.mutate({ path: "quote", body: { preferredDate: f.date, startTime: f.time || null, workCost: Number(f.work) || 0, productCost: 0, transportCost: Number(f.transport) || 0, extraCost: Number(f.extra) || 0, extraReason: f.reason } }, {
       onSuccess: () => { toast.success(L("Bei imetumwa kwa mkulima.", "Price sent to the farmer.")); go("/admin/oda?tab=imethibitishwa", { replace: true }); },
       onError: (e) => setError((e as Error).message),
     });
@@ -75,8 +75,11 @@ export const FieldOrder = () => {
               <div><h2 className="text-xl font-semibold"><PersonLink id={o.customer.id}>{o.customer.name}</PersonLink>, {o.farmLocation}</h2><Hint>{o.id}, {L(o.packageName, o.packageNameEn)}</Hint></div>
               <Lines rows={[
                 { k: L("Ekari", "Acres"), v: num(o.acres) }, { k: L("Zao", "Crop"), v: o.cropType || "-" },
-                { k: L("Bidhaa", "Product"), v: o.needsAdvice ? L("Mtaalamu achague", "Expert to choose") : o.productName || "-" },
-                { k: L("Anayeleta bidhaa", "Brings product"), v: o.bring === "agrimika" ? "Agrimika" : o.bring === "have" ? L("Mkulima anayo", "Farmer has it") : L("Atanunua", "Will buy") },
+                // Orders no longer ask about the product. Older ones that did still show the farmer's answer.
+                ...(o.productName && !o.needsAdvice ? [
+                  { k: L("Bidhaa", "Product"), v: o.productName },
+                  { k: L("Anayeleta bidhaa", "Brings product"), v: o.bring === "agrimika" ? "Agrimika" : o.bring === "have" ? L("Mkulima anayo", "Farmer has it") : L("Atanunua", "Will buy") },
+                ] : []),
                 { k: L("Siku aliyoomba", "Day asked"), v: `${weekday(o.preferredDate, lang)} ${day(o.preferredDate)}` },
                 { k: L("Safari", "Trip"), v: o.group ? `${o.group.place}, ${num(o.group.acres)}/${o.group.goalAcres}` : L("Peke yake", "Own visit") },
                 ...(o.campaignId ? [{ k: L("Kampeni", "Campaign"), v: o.campaignId }] : []),
@@ -107,7 +110,7 @@ export const FieldOrder = () => {
                 <Lines rows={[
                   { k: L("Siku", "Day"), v: `${weekday(o.preferredDate, lang)} ${day(o.preferredDate)}${o.startTime ? `, ${clock(o.startTime, lang)}` : ""}` },
                   { k: L("Droni na rubani", "Drone and pilot"), v: formatTZS(o.workCost ?? 0) },
-                  { k: L("Bidhaa", "Product"), v: formatTZS(o.productCost ?? 0) },
+                  ...(o.productCost ? [{ k: L("Bidhaa", "Product"), v: formatTZS(o.productCost) }] : []),
                   { k: L("Usafiri", "Transport"), v: formatTZS(o.transportCost ?? 0) },
                   ...(o.extraCost ? [{ k: `${L("Ziada", "Extra")}${o.extraReason ? `: ${o.extraReason}` : ""}`, v: formatTZS(o.extraCost) }] : []),
                   { k: L("Jumla", "Total"), v: formatTZS(o.price ?? 0) },
@@ -123,12 +126,10 @@ export const FieldOrder = () => {
                   <Field label={L("Siku", "Day")}><input type="date" className={fieldClass} value={f.date} onChange={set("date")} /></Field>
                   <Field label={L("Saa", "Time")}><input type="time" className={fieldClass} value={f.time} onChange={set("time")} /></Field>
                   <Field label={L("Droni na rubani", "Drone and pilot")}><input inputMode="numeric" className={fieldClass} value={f.work} onChange={set("work")} /></Field>
-                  <Field label={L("Bidhaa", "Product")}><input inputMode="numeric" className={fieldClass} value={f.product} onChange={set("product")} /></Field>
                   <Field label={L("Usafiri", "Transport")}><input inputMode="numeric" className={fieldClass} value={f.transport} onChange={set("transport")} /></Field>
                   <Field label={L("Gharama ya ziada", "Extra cost")}><input inputMode="numeric" className={fieldClass} value={f.extra} onChange={set("extra")} /></Field>
                 </div>
                 {Number(f.extra) > 0 && <Field label={L("Kwa nini? Mkulima ataiona", "Why? The farmer will see it")}><input className={fieldClass} value={f.reason} onChange={set("reason")} /></Field>}
-                {o.needsAdvice && <Field label={L("Bidhaa uliyochagua", "Product you chose")}><input className={fieldClass} value={f.name} onChange={set("name")} /></Field>}
                 <div className="flex items-baseline justify-between border-t border-border pt-3"><span className="font-semibold">{L("Jumla", "Total")}</span><span className="text-2xl font-bold tabular-nums">{formatTZS(total)}</span></div>
                 {error && <Note tone="alert">{error}</Note>}
                 <Button busy={act.isPending || act.isSuccess} disabled={act.isPending || act.isSuccess} onClick={send}>{L("Thibitisha na utume bei", "Confirm and send price")}</Button>

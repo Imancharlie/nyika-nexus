@@ -17,7 +17,6 @@ export const useWork = () => useAdminQuery<Work>("/admin/work/");
 const SETUP: Record<string, [string, string, string]> = {
   prices: ["Weka bei za huduma", "Set service prices", "/admin/bei"],
   transport: ["Weka gharama ya usafiri", "Set the transport price", "/admin/bei"],
-  products: ["Orodhesha bidhaa za kunyunyizia", "List the products to spray", "/admin/dawa"],
   payment: ["Unganisha Snippe kwa malipo", "Connect Snippe for payments", "/admin/integrations"],
   sms: ["Unganisha SMS", "Connect SMS", "/admin/integrations"],
   ai: ["Weka ufunguo wa Mshauri (Anthropic)", "Add the advisor key (Anthropic)", "/admin/integrations"],

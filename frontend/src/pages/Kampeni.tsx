@@ -60,7 +60,7 @@ const Kampeni = () => {
                   const price = p.kind === "spray" && c.pricePerAcre ? c.pricePerAcre : p.price;
                   return { k: L(p.name, p.nameEn || p.name), v: price ? <>{formatTZS(price)} <span className="text-[12.5px] font-medium text-muted-foreground">{p.unit === "acre" ? L("kwa ekari", "per acre") : p.unit === "sample" ? L("kwa sampuli", "per sample") : ""}</span></> : L("Tunathibitisha", "On request") };
                 })} />
-                <Hint>{L("Bidhaa huongezwa tukiileta sisi.", "Products are added when we bring them.")}</Hint>
+                <Hint>{L("Dawa au mbolea unaleta mwenyewe.", "You bring your own pesticide or fertiliser.")}</Hint>
               </Card>
             )}
           </Load>

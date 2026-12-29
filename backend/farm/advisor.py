@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from community.models import Group
 
-from .models import Article, Campaign, ChatMessage, ChatSession, Consultation, Farm, ServicePackage, ServiceRequest, SprayProduct
+from .models import Article, Campaign, ChatMessage, ChatSession, Consultation, Farm, ServicePackage, ServiceRequest
 
 logger = logging.getLogger("agrimika")
 
@@ -71,15 +71,14 @@ Use the article when the question relates to it. Do not invent details that are 
 What Agrimika offers now, with the prices the farmer sees:
 {services}
 
-Products Agrimika can spray. These are the only products you may recommend by name:
-{products}
+Agrimika does not supply pesticides, medicines or fertiliser for now. The farmer buys and brings their own; Agrimika sprays it.
 
 Campaigns (days when the drones are in one area and transport is free):
 {campaigns}
 
 How to behave:
 - When a drone service would solve the problem, say so once and link to it as [label](/huduma). Order status is under [label](/oda).
-- Recommend a product by name only if it is in the list above and fits the crop and the problem. If nothing fits, say an Agrimika agronomist will choose, and do not name another product.
+- Do not offer to sell or bring any product, and do not recommend a brand. Name the kind of product to look for, and say an Agrimika agronomist can help them choose.
 - Tailor advice to small and medium farms in Tanzania: local seasons, tools and inputs a farmer can actually find.
 - Do not invent prices, exact chemical doses, or laws. For any pesticide or medicine, tell them to follow the label and local extension advice, and name the kind of product rather than a made-up dose.
 - If the question is outside agriculture, answer it briefly and kindly in a sentence or two, then naturally return to their farm, their crops, or this article. Do not scold them and do not announce that you are returning to the topic.
@@ -193,13 +192,9 @@ def offer_context() -> dict[str, str]:
     services = [f"- {p.name} / {p.name_en or p.name}: "
                 + (f"TSh {p.price:,} {units[p.unit]}" if p.price else "price confirmed by the team")
                 for p in ServicePackage.objects.filter(active=True)]
-    products = [f"- {p.name}: {p.treats_en or p.treats}. Crops: {', '.join(p.crops) or 'all'}."
-                + (f" Wait {p.wait_days} days before harvest." if p.wait_days else "")
-                for p in SprayProduct.objects.filter(active=True)]
     camps = [f"- {c.name}, {c.region}: {c.starts_on:%d/%m/%Y} to {c.ends_on:%d/%m/%Y}"
              for c in Campaign.objects.filter(live=True, ends_on__gte=timezone.localdate())]
-    return {"services": "\n".join(services) or "None listed.", "products": "\n".join(products) or "None listed yet.",
-            "campaigns": "\n".join(camps) or "None now."}
+    return {"services": "\n".join(services) or "None listed.", "campaigns": "\n".join(camps) or "None now."}
 
 
 def article_context(article: Article | None) -> str:

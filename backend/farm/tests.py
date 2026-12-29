@@ -79,12 +79,12 @@ class OrderTests(Base):
     def test_price_is_decided_by_the_server(self):
         order = self.order(price=1)
         self.assertEqual((order.work_cost, order.product_cost, order.transport_cost, order.price),
-                         (180000, 144000, 30000, 354000))
+                         (180000, 0, 30000, 210000))
         self.assertTrue(Notification.objects.filter(user=self.boss, link=f"/admin/oda/{order.pk}").exists())
 
     def test_unknown_prices_are_not_shown_as_zero(self):
-        order = self.order(productId=None, needsAdvice=True)
-        self.assertIsNone(order.product_cost)
+        ServicePackage.objects.filter(pk="wadudu-magonjwa").update(price=0)
+        self.assertIsNone(self.order().work_cost)
 
     def test_campaign_makes_transport_free_only_on_its_days(self):
         Campaign.objects.create(id="k", name="Dumila", region="Morogoro", starts_on=self.day, ends_on=self.day,
@@ -435,7 +435,7 @@ class PushAndChatTests(Base):
         self.assertEqual(r.status_code, 200, r.content)
         sent = client.return_value.beta.messages.create.call_args.kwargs
         self.assertEqual(sent["model"], "claude-sonnet-5-5")
-        self.assertIn("Viwavi", sent["system"])
+        self.assertIn("does not supply", sent["system"])
         self.assertIn("Habari", r.content.decode())
 
 

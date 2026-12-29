@@ -642,8 +642,6 @@ class WorkView(StaffMixin, APIView):
             setup.append("prices")
         if AppSettings.load().transport is None:
             setup.append("transport")
-        if not SprayProduct.objects.filter(active=True).exists():
-            setup.append("products")
         for kind in ("payment", "sms", "ai"):
             if not IntegrationSetting.get(kind).is_ready:
                 setup.append(kind)

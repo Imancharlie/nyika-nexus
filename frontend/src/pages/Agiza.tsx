@@ -10,7 +10,7 @@ import { acreText, CROPS, dateRange, firstBookableDay, isoDay, num, pick, useL, 
 import { cn, formatTZS } from "@/lib/utils";
 import { Back, Bars, Button, Card, Choice, Chips, Field, Hint, Lines, Load, Note, Stepper, StickyBar, fieldClass } from "@/app/kit";
 import { LocationPicker, type Spot } from "@/app/LocationPicker";
-import type { Campaign, Farm, OrderDraft, OrderPlan, ServicePackage, SprayProduct } from "@/types";
+import type { Campaign, Farm, OrderDraft, OrderPlan, ServicePackage } from "@/types";
 
 const MAP_WANTS = [
   { v: "edge", sw: "Mipaka na ekari halisi", en: "True borders and acres" },

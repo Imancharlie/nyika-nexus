@@ -73,7 +73,7 @@ def group_acres(group: TripGroup) -> float:
 
 def price_lines(*, package, acres=0, product=None, product_text="", needs_advice=False, bring="agrimika", test="",
                 samples=0, trip_mode="own", campaign=None, day=None) -> dict:
-    """Work, product and transport. An amount of None means the team confirms it with the farmer."""
+    """Work and transport. Agrimika does not supply the product for now: the farmer brings it. An amount of None means the team confirms it with the farmer."""
     rules = AppSettings.load()
     rate, quantity = package.price or None, acres
     if package.kind == "soil":
@@ -86,14 +86,6 @@ def price_lines(*, package, acres=0, product=None, product_text="", needs_advice
     if package.kind == "spray" and campaign and campaign.price_per_acre:
         rate = campaign.price_per_acre
     lines = {"work": {"rate": rate, "quantity": quantity, "amount": round(rate * quantity) if rate else None}}
-
-    if package.kind == "spray":
-        if bring != "agrimika":
-            lines["product"] = {"rate": 0, "quantity": acres, "amount": 0}
-        elif product and product.price and not needs_advice:
-            lines["product"] = {"rate": product.price, "quantity": acres, "amount": round(product.price * acres)}
-        else:
-            lines["product"] = {"rate": None, "quantity": acres, "amount": None}
 
     in_dates = bool(campaign and campaign.free_transport and day and campaign.starts_on <= day <= campaign.ends_on)
     shared = trip_mode in {"join", "new"} and not (campaign and not campaign.free_transport)

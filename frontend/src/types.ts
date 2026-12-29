@@ -62,22 +62,6 @@ export type Farm = {
   reports: FarmReport[];
 };
 
-export type SprayProduct = {
-  id: number;
-  name: string;
-  use: "pest" | "feed";
-  treats: string;
-  treatsEn: string;
-  sign: string;
-  signEn: string;
-  crops: string[];
-  price: number;
-  registration: string;
-  waitDays: number | null;
-  image: string | null;
-  active: boolean;
-};
-
 export type TripGroup = {
   id: number;
   campaignId: string | null;

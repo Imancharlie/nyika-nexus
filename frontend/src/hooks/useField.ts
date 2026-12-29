@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { PayResult } from "@/hooks/useApi";
-import type { AppConfig, Campaign, Farm, FarmReport, OrderDraft, OrderPlan, Payment, ServiceRequest, Site, SprayProduct } from "@/types";
+import type { AppConfig, Campaign, Farm, FarmReport, OrderDraft, OrderPlan, Payment, ServiceRequest, Site } from "@/types";
 
 /* Field services: farms, campaigns, orders and reports. */
 
@@ -11,8 +11,6 @@ export const useSite = () => useQuery({ queryKey: ["site"], queryFn: () => api.g
 export const useFarms = () => useQuery({ queryKey: ["farms"], queryFn: () => api.get<Farm[]>("/farms/") });
 export const useReports = () => useQuery({ queryKey: ["reports"], queryFn: () => api.get<FarmReport[]>("/reports/") });
 export const useCampaigns = () => useQuery({ queryKey: ["campaigns"], queryFn: () => api.get<Campaign[]>("/campaigns/") });
-export const useSprayProducts = (use?: string) =>
-  useQuery({ queryKey: ["spray-products", use], queryFn: () => api.get<SprayProduct[]>("/spray-products/", { use }), enabled: !!use });
 
 export const useFieldOrder = (pk?: string) =>
   useQuery({

@@ -56,7 +56,6 @@ const FieldOrders = lazy(() => import("@/admin/FieldOrders").then((m) => ({ defa
 const Person = lazy(() => import("@/admin/Person").then((m) => ({ default: m.Person })));
 const FieldOrder = lazy(() => import("@/admin/FieldOrders").then((m) => ({ default: m.FieldOrder })));
 const Rules = lazy(() => import("@/admin/Rules"));
-const AdminProductsList = lazy(() => import("@/admin/Products"));
 const PayMethods = lazy(() => import("@/admin/PayMethods"));
 const Website = lazy(() => import("@/admin/Website"));
 const Campaigns = lazy(() => import("@/admin/Campaigns"));
@@ -105,7 +104,6 @@ const App = () => (
                       <Route path="maswali" element={<OldPage />}><Route index element={<AdminConsultations />} /></Route>
                       <Route path="tovuti" element={<Website />} />
                       <Route path="kampeni" element={<Campaigns />} />
-                      <Route path="dawa" element={<AdminProductsList />} />
                       <Route path="bei" element={<Rules />} />
                       <Route path="ripoti" element={<Reports />} />
                       <Route path="timu" element={<Team />} />

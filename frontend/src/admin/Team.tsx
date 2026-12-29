@@ -11,7 +11,7 @@ type U = { id: number; fullName: string; phone: string; isStaff: boolean; role: 
 
 const ROLES = [
   ["manager", "Meneja", "Manager", "Anaona na kubadilisha kila kitu, pamoja na bei, funguo na timu.", "Sees and changes everything, including prices, keys and the team."],
-  ["agronomist", "Mtaalamu wa kilimo", "Agronomist", "Makala, bidhaa za kunyunyizia, ripoti na maswali ya wakulima. Anakagua makala.", "Articles, spray products, reports and farmers' questions. Checks articles."],
+  ["agronomist", "Mtaalamu wa kilimo", "Agronomist", "Makala, ripoti na maswali ya wakulima. Anakagua makala.", "Articles, reports and farmers' questions. Checks articles."],
   ["pilot", "Rubani", "Pilot", "Oda za shambani, kampeni, safari za pamoja na kupakia ripoti.", "Field orders, campaigns, shared trips and uploading reports."],
   ["finance", "Fedha", "Finance", "Kuhakiki malipo.", "Checking payments."],
 ] as const;
