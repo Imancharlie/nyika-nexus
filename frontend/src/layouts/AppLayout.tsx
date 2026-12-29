@@ -105,7 +105,7 @@ const AppLayout = () => {
         </div>
       </header>
 
-      <main id="main" className={cn("mx-auto flex w-full max-w-5xl flex-col gap-3.5 px-4 lg:px-8 [&>*]:min-w-0 pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-16", main ? "pt-2" : "pt-[calc(.75rem+env(safe-area-inset-top))] lg:pt-4")}>
+      <main id="main" className={cn("mx-auto flex w-full max-w-5xl flex-col gap-3.5 overflow-x-clip px-4 lg:px-8 [&>*]:min-w-0 pb-[calc(112px+env(safe-area-inset-bottom))] lg:pb-16", main ? "pt-2" : "pt-[calc(.75rem+env(safe-area-inset-top))] lg:pt-4")}>
         <div key={pathname} className={cn("flex flex-col gap-3.5 [&>*]:min-w-0", main ? "page-tab" : navType === "POP" ? "page-pop" : "page-push")}>
           <Suspense fallback={<Loading />}><Outlet /></Suspense>
         </div>
@@ -122,10 +122,10 @@ const AppLayout = () => {
         <ul className="mx-auto flex max-w-lg">
           {tabs.map(({ to, label, icon: Icon }) => (
             <li key={to} className="min-w-0 flex-1">
-              <NavLink to={to} end={to === "/"} className={({ isActive }) => cn("press flex h-[70px] flex-col items-center justify-center gap-1 text-[11px] font-semibold tracking-[-.02em]", isActive ? "text-brand" : "text-muted-foreground")}>
+              <NavLink to={to} end={to === "/"} onClick={() => navigator.vibrate?.(6)} className={({ isActive }) => cn("press flex h-[70px] flex-col items-center justify-center gap-1 text-[11px] font-semibold tracking-[-.02em]", isActive ? "text-brand" : "text-muted-foreground")}>
                 {({ isActive }) => (
                   <>
-                    <span className={cn("grid h-8 w-14 place-items-center rounded-full", isActive && "bg-brand-tint")}>
+                    <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-colors duration-200", isActive && "nav-pop bg-brand-tint")}>
                       <Icon className="h-[23px] w-[23px]" strokeWidth={1.7} />
                     </span>
                     <span className="w-full truncate text-center">{label}</span>

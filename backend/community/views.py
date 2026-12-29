@@ -17,7 +17,19 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
         return owner == request.user or request.user.is_staff
 
 
-class PostViewSet(viewsets.ModelViewSet):
+# Liking, saving, commenting and joining a group are for every signed-in person, not only for
+# the one who wrote the post or made the group. Only changing or deleting is kept for the owner.
+OPEN_TO_ALL = {"like", "toggle_save", "comments", "join", "leave"}
+
+
+class OwnerPermissions:
+    def get_permissions(self):
+        if self.action in OPEN_TO_ALL:
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
+
+class PostViewSet(OwnerPermissions, viewsets.ModelViewSet):
     serializer_class = PostSerializer
     parser_classes = [JSONParser, MultiPartParser, FormParser]
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
@@ -98,7 +110,7 @@ class PostViewSet(viewsets.ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class GroupViewSet(viewsets.ModelViewSet):
+class GroupViewSet(OwnerPermissions, viewsets.ModelViewSet):
     serializer_class = GroupSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrReadOnly]
     http_method_names = ["get", "post", "patch", "delete"]

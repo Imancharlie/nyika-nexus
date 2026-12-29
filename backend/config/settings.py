@@ -179,7 +179,7 @@ SIGNUP_TICKET_MINUTES = 60
 OTP_CONSOLE = DEBUG and env_bool("OTP_CONSOLE")
 
 # Where farmers open the app, and where payment and push services can reach this server.
-PUBLIC_APP_URL = env("PUBLIC_APP_URL", "https://agrimika.netlify.app").rstrip("/")
+PUBLIC_APP_URL = env("PUBLIC_APP_URL", "https://agrimika.co.tz").rstrip("/")
 # SMS, push and similar work runs after the response. Tests run it at once.
 RUN_INLINE = "test" in sys.argv
 DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024

@@ -67,7 +67,9 @@ class AuthFlowTests(TestCase):
         self.assertFalse(User.objects.exists())
         text = beem.call_args[0][2]
         code = text.split("ni ")[1][:6]
-        self.assertTrue(text.endswith(f"#{code}"))
+        self.assertNotIn("Agrimika", text)
+        self.assertNotIn("@", text)
+        self.assertTrue(text.endswith("/jisajili"))
         self.assertLessEqual(len(text), 160)
         self.assertNotIn(code, SmsLog.objects.get().message)
 
@@ -91,6 +93,18 @@ class AuthFlowTests(TestCase):
         self.assertTrue(r.data["user"]["username"].startswith("juma"))
         self.assertEqual(self.post("register", ticket=ticket, **DETAILS).status_code, 409)
         self.assertEqual(self.post("signup/request", phone=PHONE).data["code"], "has_account")
+
+    @mock.patch("integrations.sms._beem_send", return_value=(True, '{"successful":true}'))
+    def test_welcome_text(self, beem):
+        from .views import welcome_sms
+        enable_sms()
+        user = User.objects.create_user("zuri", phone="0712999888", password="x", first_name="Zuri Mushi")
+        with self.captureOnCommitCallbacks(execute=True):
+            welcome_sms(user)
+        text = beem.call_args[0][2]
+        self.assertTrue(text.startswith("Karibu Zuri!"))
+        self.assertIn("/huduma", text)
+        self.assertLessEqual(len(text), 160)
 
     def test_login_with_a_name(self):
         def person(n, first, last, password):

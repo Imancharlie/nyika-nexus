@@ -186,13 +186,25 @@ html.app-shell { overscroll-behavior-y: contain; }
   .skeleton { animation: shimmer 1.4s ease-in-out infinite; }
   @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-  /* Opening a page slides it in from the right, going back slides from the left, tabs rise gently. */
-  @keyframes page-push { from { opacity: 0; transform: translateX(28px); } }
-  @keyframes page-pop { from { opacity: 0; transform: translateX(-20px); } }
-  @keyframes page-tab { from { opacity: 0; transform: translateY(8px); } }
-  .page-push { animation: page-push .28s cubic-bezier(.22, 1, .36, 1) backwards; }
-  .page-pop { animation: page-pop .26s cubic-bezier(.22, 1, .36, 1) backwards; }
-  .page-tab { animation: page-tab .22s ease-out backwards; }
+  /* Like a phone app: opening a page pushes it in from the right over the old one, going back reveals
+     the page from under, and the main tabs fade up with their blocks arriving one after another. */
+  @keyframes page-push { from { transform: translate3d(100%, 0, 0); box-shadow: -14px 0 36px rgb(0 0 0 / .14); } to { transform: none; box-shadow: -14px 0 36px rgb(0 0 0 / 0); } }
+  @keyframes page-pop { from { opacity: .55; transform: translate3d(-26%, 0, 0); } to { opacity: 1; transform: none; } }
+  @keyframes page-tab { from { opacity: 0; transform: scale(.985); } }
+  @keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
+  @keyframes nav-pop { 0% { transform: scale(.7); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .page-push { animation: page-push .38s cubic-bezier(.32, .72, 0, 1) backwards; background: hsl(var(--background)); will-change: transform; }
+  .page-pop { animation: page-pop .34s cubic-bezier(.32, .72, 0, 1) backwards; }
+  .page-tab { animation: page-tab .26s ease-out backwards; }
+  .page-tab > :nth-child(-n+8) { animation: rise .42s cubic-bezier(.22, 1, .36, 1) backwards; }
+  .page-tab > :nth-child(2) { animation-delay: 40ms; }
+  .page-tab > :nth-child(3) { animation-delay: 80ms; }
+  .page-tab > :nth-child(4) { animation-delay: 120ms; }
+  .page-tab > :nth-child(5) { animation-delay: 160ms; }
+  .page-tab > :nth-child(6) { animation-delay: 200ms; }
+  .page-tab > :nth-child(7) { animation-delay: 240ms; }
+  .page-tab > :nth-child(8) { animation-delay: 280ms; }
+  .nav-pop { animation: nav-pop .4s cubic-bezier(.34, 1.56, .64, 1); }
 }
 
 /* The field a warning is about: a soft ring that fades, so the eye finds it after the scroll. */

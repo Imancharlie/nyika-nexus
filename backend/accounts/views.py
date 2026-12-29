@@ -1,5 +1,3 @@
-from urllib.parse import urlparse
-
 from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, transaction
@@ -12,6 +10,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from common.background import run_later
 from integrations.sms import SmsNotConfigured, send_sms, sms_ready
 
 from .models import PhoneOTP, User
@@ -28,15 +27,25 @@ from .serializers import (
     VerifyConfirmSerializer,
 )
 
+# The sender name on the phone already says "Agrimika", so the texts do not repeat it.
+# {url} is the page where the code is typed in.
 OTP_MESSAGES = {
     "sw": {
-        PhoneOTP.PURPOSE_RESET: "Agrimika: Msimbo wa kubadili nenosiri ni {code}. Usimpe mtu yeyote.",
-        "": "Agrimika: Msimbo wako ni {code}. Unaisha baada ya dakika {minutes}. Usimpe mtu yeyote.",
+        PhoneOTP.PURPOSE_SIGNUP: "Msimbo wako wa kujisajili ni {code}. Unaisha baada ya dakika {minutes}. Usimpe mtu.\nIngiza hapa: {url}",
+        PhoneOTP.PURPOSE_RESET: "Msimbo wa kubadili nenosiri ni {code}. Unaisha baada ya dakika {minutes}. Usimpe mtu.\nIngiza hapa: {url}",
+        "": "Msimbo wako ni {code}. Unaisha baada ya dakika {minutes}. Usimpe mtu.\nIngiza hapa: {url}",
     },
     "en": {
-        PhoneOTP.PURPOSE_RESET: "Agrimika: Your password reset code is {code}. Do not share it.",
-        "": "Agrimika: Your code is {code}. It expires in {minutes} minutes. Do not share it.",
+        PhoneOTP.PURPOSE_SIGNUP: "Your sign-up code is {code}. It expires in {minutes} minutes. Do not share it.\nEnter it here: {url}",
+        PhoneOTP.PURPOSE_RESET: "Your password reset code is {code}. It expires in {minutes} minutes. Do not share it.\nEnter it here: {url}",
+        "": "Your code is {code}. It expires in {minutes} minutes. Do not share it.\nEnter it here: {url}",
     },
+}
+# Where each code is typed in.
+OTP_PAGES = {PhoneOTP.PURPOSE_SIGNUP: "/jisajili", PhoneOTP.PURPOSE_RESET: "/sahau-nenosiri", "": "/ingia"}
+WELCOME_MESSAGES = {
+    "sw": "Karibu {name}! Akaunti yako imekamilika. Agiza huduma ya droni hapa: {url}\nMsaada: WhatsApp +255 794 370 743",
+    "en": "Welcome {name}! Your account is ready. Order a drone service here: {url}\nHelp: WhatsApp +255 794 370 743",
 }
 SIGNUP_SALT = "agrimika.signup"
 RESET_SALT = "agrimika.reset"
@@ -74,9 +83,8 @@ def send_otp(owner, purpose: str, lang: str = "") -> int:
         raise CodeNotSent("Umeomba misimbo mingi. Jaribu tena baada ya saa moja.", status.HTTP_429_TOO_MANY_REQUESTS)
     texts = OTP_MESSAGES.get(lang or getattr(owner, "language", "sw"), OTP_MESSAGES["sw"])
     code = PhoneOTP.issue(owner, purpose)
-    text = texts.get(purpose, texts[""]).format(code=code, minutes=settings.OTP_TTL_MINUTES)
-    # The last line lets Android and iPhone fill the code in by themselves.
-    text += f"\n\n@{urlparse(settings.PUBLIC_APP_URL).hostname} #{code}"
+    url = settings.PUBLIC_APP_URL + OTP_PAGES.get(purpose, OTP_PAGES[""])
+    text = texts.get(purpose, texts[""]).format(code=code, minutes=settings.OTP_TTL_MINUTES, url=url)
     if settings.OTP_CONSOLE:
         print(f"[OTP_CONSOLE] {phone}: {code}", flush=True)
         sent = 1
@@ -89,6 +97,19 @@ def send_otp(owner, purpose: str, lang: str = "") -> int:
             latest.delete()
         raise CodeNotSent("SMS haikutumwa. Jaribu tena.", status.HTTP_503_SERVICE_UNAVAILABLE)
     return PhoneOTP.seconds_until_resend(owner, purpose)
+
+
+def welcome_sms(user) -> None:
+    """A short thank-you text after sign-up. Never holds up or breaks the sign-up itself."""
+    text = WELCOME_MESSAGES.get(user.language, WELCOME_MESSAGES["sw"]).format(
+        name=(user.first_name or user.username).split(" ")[0], url=f"{settings.PUBLIC_APP_URL}/huduma")
+    phone = user.phone
+    if settings.OTP_CONSOLE:
+        print(f"[OTP_CONSOLE] welcome to {phone}: {text}", flush=True)
+        return
+    if not (phone and sms_ready()):
+        return
+    run_later(lambda: send_sms(phone, text, purpose="welcome"))
 
 
 def signup_ticket(phone: str, verified: bool) -> str:
@@ -166,6 +187,7 @@ class RegisterView(APIView):
         except IntegrityError:  # The button was pressed twice.
             return Response({"code": "has_account", "detail": "Namba hii tayari ina akaunti."},
                             status=status.HTTP_409_CONFLICT)
+        welcome_sms(user)
         return Response(auth_payload(user, request), status=status.HTTP_201_CREATED)
 
 
