@@ -20,7 +20,7 @@ from .models import (
     TripGroup,
     TripInterest,
 )
-from .orders import distance_km, find_campaign, group_acres, price_lines
+from .orders import distance_km, find_campaign, first_bookable_day, group_acres, price_lines
 
 
 class ServicePackageSerializer(serializers.ModelSerializer):
@@ -251,8 +251,8 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
                 "createdAt": p.created_at.isoformat()}
 
     def validate_preferredDate(self, value):
-        if value < timezone.localdate():
-            raise serializers.ValidationError("Chagua siku ya leo au ijayo.")
+        if value < first_bookable_day():
+            raise serializers.ValidationError("Chagua siku kuanzia kesho kutwa.")
         return value
 
     def validate_wants(self, value):
@@ -278,10 +278,6 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({"acres": "Tuambie ni ekari ngapi."})
             if package.kind == "spray" and not attrs.get("crop_type"):
                 raise serializers.ValidationError({"cropType": "Chagua zao."})
-            # Someone who brings their own product is never made to pick one from our list.
-            if package.kind == "spray" and attrs.get("bring", "agrimika") == "agrimika" and not (
-                    attrs.get("product") or attrs.get("product_text") or attrs.get("needs_advice")):
-                raise serializers.ValidationError({"productId": "Chagua cha kupulizia, au omba msaada."})
         attrs["location"] = attrs.get("location") or user.region
         where = f"{attrs.get('farm_location', '')} {attrs.get('location', '')}"
         solo = attrs.pop("soloVisit", False)
@@ -297,6 +293,8 @@ class ServiceRequestSerializer(serializers.ModelSerializer):
         if mode == "join":
             if not group:
                 raise serializers.ValidationError({"groupId": "Chagua kundi."})
+            if group.day < first_bookable_day():
+                raise serializers.ValidationError({"groupId": "Safari ya kikundi hiki iko karibu mno. Chagua siku kuanzia kesho kutwa."})
             attrs["preferred_date"] = group.day
         else:
             group = None

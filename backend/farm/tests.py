@@ -537,11 +537,20 @@ class FieldFeatureTests(Base):
         self.assertEqual(self.api.get("/api/places/", {"q": "Dumila Kilosa"}).data, [])  # search is down: type it yourself
         self.assertEqual(self.client.get("/api/places/", {"q": "Mahenge"}).status_code, 401)
 
-    def test_own_product_is_never_required_but_ours_is(self):
+    def test_no_booking_for_today_or_tomorrow(self):
+        body = {"packageId": "wadudu-magonjwa", "farmLocation": "Dumila", "acres": 3, "cropType": "Mahindi"}
+        today = timezone.localdate()
+        for days, status in ((0, 400), (1, 400), (2, 201)):
+            day = str(today + timedelta(days=days))
+            res = self.api.post("/api/service-requests/", {**body, "preferredDate": day}, format="json")
+            self.assertEqual(res.status_code, status, f"today + {days}")
+
+    def test_spray_needs_no_product(self):
         body = {"packageId": "wadudu-magonjwa", "farmLocation": "Dumila", "acres": 3, "cropType": "Mahindi", "bring": "have",
                 "preferredDate": str(self.day)}
         self.assertEqual(self.api.post("/api/service-requests/", body, format="json").status_code, 201)
-        self.assertEqual(self.api.post("/api/service-requests/", {**body, "bring": "agrimika"}, format="json").status_code, 400)
+        body.pop("bring")  # the form no longer asks: our expert picks the product
+        self.assertEqual(self.api.post("/api/service-requests/", body, format="json").status_code, 201)
 
     def test_team_sees_who_cancelled_and_why(self):
         order = self.order()

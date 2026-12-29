@@ -28,6 +28,13 @@ export const weekday = (iso: string, lang: "sw" | "en") => WEEKDAYS[lang][new Da
 export const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
+/** The earliest day a customer can book: the day after tomorrow. The server holds the same rule. */
+export const firstBookableDay = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 2);
+  return isoDay(d);
+};
+
 /** "10 hadi 20 Januari": the short form for campaign dates. */
 export const dateRange = (from: string, to: string, lang: "sw" | "en") => {
   const a = formatDate(`${from}T12:00`, lang).split(" ");

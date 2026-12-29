@@ -32,6 +32,11 @@ def _names(text: str) -> set[str]:
     return {w for w in (part.strip().lower() for part in (text or "").replace("/", ",").split(",")) if len(w) > 2}
 
 
+def first_bookable_day():
+    """Customers book from the day after tomorrow: never for today or tomorrow."""
+    return timezone.localdate() + timedelta(days=2)
+
+
 def open_campaigns():
     return Campaign.objects.filter(live=True, ends_on__gte=timezone.localdate())
 
@@ -51,7 +56,7 @@ def find_campaign(lat, lng, place: str) -> Campaign | None:
 
 
 def near_groups(campaign, lat, lng, place: str) -> list[TripGroup]:
-    groups = TripGroup.objects.filter(status="open", day__gt=timezone.localdate()).select_related("campaign")
+    groups = TripGroup.objects.filter(status="open", day__gte=first_bookable_day()).select_related("campaign")
     found = []
     for group in groups:
         group.km = distance_km(lat, lng, group.lat, group.lng)
