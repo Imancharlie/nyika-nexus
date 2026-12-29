@@ -156,7 +156,6 @@ export const usePostActions = () => {
       qc.setQueriesData<Post[]>({ queryKey: ["posts"] }, (old) =>
         old?.map((p) => (p.id === id ? { ...p, comments: [...p.comments, c] } : p)),
       );
-      toast.success(t("c.commented"));
     },
     onError: (err) => toast.error(err instanceof ApiError ? err.message : t("toast.fail")),
   });

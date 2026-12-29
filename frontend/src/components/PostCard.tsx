@@ -13,16 +13,11 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
+import CommentsSheet from "@/components/CommentsSheet";
 import ImagePreview from "@/components/ImagePreview";
 import YouTube from "@/components/YouTube";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -115,7 +110,6 @@ const PostCard = ({ post, onLike, onSave, onComment }: PostCardProps) => {
   const { remove, removeComment } = usePostActions();
   const mine = user?.id === post.authorId;
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentText, setCommentText] = useState("");
   const [liked, setLiked] = useState(post.liked);
   const [likes, setLikes] = useState(post.likes);
   const profileTo = user?.id === post.authorId ? "/wasifu" : `/watu/${post.authorId}`;
@@ -150,13 +144,6 @@ const PostCard = ({ post, onLike, onSave, onComment }: PostCardProps) => {
     } catch {
       toast.error(t("c.share_failed"));
     }
-  };
-
-  const submitComment = () => {
-    const text = commentText.trim();
-    if (!text) return;
-    onComment(text);
-    setCommentText("");
   };
 
   return (
@@ -261,63 +248,21 @@ const PostCard = ({ post, onLike, onSave, onComment }: PostCardProps) => {
         </button>
       </div>
 
-      <Dialog open={commentsOpen} onOpenChange={setCommentsOpen}>
-        <DialogContent className="max-w-md gap-0 rounded-t-2xl sm:rounded-2xl">
-          <DialogHeader className="border-b pb-3">
-            <DialogTitle>{t("c.comments")} ({post.comments.length})</DialogTitle>
-          </DialogHeader>
+      {post.comments.length > 0 && (
+        <button type="button" onClick={() => setCommentsOpen(true)} className="block w-full px-4 pb-3 pt-1 text-left">
+          <span className="line-clamp-2 break-words text-[14.5px] leading-snug">
+            <span className="font-bold">{post.comments[post.comments.length - 1].author}</span>{" "}
+            {post.comments[post.comments.length - 1].text}
+          </span>
+          {post.comments.length > 1 && (
+            <span className="mt-1 block text-[13px] text-muted-foreground">
+              {lang === "en" ? `View all ${post.comments.length} comments` : `Tazama maoni yote ${post.comments.length}`}
+            </span>
+          )}
+        </button>
+      )}
 
-          <div className="max-h-[45vh] space-y-4 overflow-y-auto py-4">
-            {post.comments.length === 0 && (
-              <p className="text-center text-sm text-muted-foreground">{t("c.no_comments")}</p>
-            )}
-            {post.comments.map((comment) => (
-              <div key={comment.id} className="flex gap-3">
-                <Avatar className="h-8 w-8 border">
-                  <AvatarImage src={comment.avatar} alt={comment.author} />
-                  <AvatarFallback>{comment.author.slice(0, 2)}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-muted px-3 py-2">
-                  <p className="text-xs font-semibold">
-                    {comment.author}{" "}
-                    <span className="font-normal text-muted-foreground">
-                      · {comment.createdAt ? timeAgo(comment.createdAt, lang) : comment.time}
-                    </span>
-                  </p>
-                  <p className="text-sm">{comment.text}</p>
-                  {user?.id === comment.authorId && (
-                    <button
-                      type="button"
-                      className="mt-1 text-xs font-semibold text-destructive"
-                      onClick={() => removeComment.mutate({ postId: post.id, commentId: comment.id })}
-                    >
-                      {t("c.delete_comment")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex gap-2 border-t pt-3">
-            <Input
-              value={commentText}
-              onChange={(event) => setCommentText(event.target.value)}
-              onKeyDown={(event) => event.key === "Enter" && submitComment()}
-              placeholder={t("c.comment_ph")}
-              className="rounded-full"
-            />
-            <Button
-              size="icon"
-              onClick={submitComment}
-              disabled={!commentText.trim()}
-              className="h-10 w-10 shrink-0 rounded-full"
-            >
-              <Send className="h-4 w-4" />
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <CommentsSheet post={post} open={commentsOpen} onOpenChange={setCommentsOpen} onComment={onComment} />
     </article>
   );
 };

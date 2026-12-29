@@ -35,3 +35,12 @@ class OpenActionsTests(APITestCase):
 
     def test_signed_out_cannot_like(self):
         self.assertEqual(self.client.post(f"/api/posts/{self.post.pk}/like/").status_code, 401)
+
+    def test_who_may_remove_a_comment(self):
+        self.client.force_authenticate(self.other)
+        made = self.client.post(f"/api/posts/{self.post.pk}/comments/", {"text": "Safi!"}).data["id"]
+        third = User.objects.create_user("wa_tatu", phone="0712000003", password="Pass#2026x")
+        self.client.force_authenticate(third)
+        self.assertEqual(self.client.delete(f"/api/posts/{self.post.pk}/comments/{made}/").status_code, 403)
+        self.client.force_authenticate(self.author)  # the post's owner
+        self.assertEqual(self.client.delete(f"/api/posts/{self.post.pk}/comments/{made}/").status_code, 204)

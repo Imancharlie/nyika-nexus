@@ -104,7 +104,8 @@ class PostViewSet(OwnerPermissions, viewsets.ModelViewSet):
         comment = Comment.objects.filter(post_id=pk, pk=comment_id).first()
         if comment is None:
             return Response(status=status.HTTP_404_NOT_FOUND)
-        if comment.author_id != request.user.id and not request.user.is_staff:
+        # The writer, the owner of the post and the team can take a comment away.
+        if request.user.id not in (comment.author_id, comment.post.author_id) and not request.user.is_staff:
             return Response(status=status.HTTP_403_FORBIDDEN)
         comment.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
